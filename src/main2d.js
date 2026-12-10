@@ -411,7 +411,7 @@ function renderFloorPlanSVG() {
         lBox(-0.07, 0.07, -0.06, -0.015, '#93c5fd', 1);
         lBox(-0.18, 0.18, 0.025, 0.12, '#e2e8f0', 1);
         lBox(0.29, 0.40, -0.08, 0.10, '#64748b', 1);
-        el('circle', { cx: 0, cy: (item.d / 2 + 0.38) * S, r: 0.18 * S, fill: '#cbd5e1', stroke: strokeCol, 'stroke-width': sw }, g);
+        el('circle', { cx: -0.56 * sX * S, cy: 0, r: 0.18 * S, fill: '#cbd5e1', stroke: strokeCol, 'stroke-width': sw }, g);
         break;
       case 'wardrobe':
         lBox(-item.w / 2, item.w / 2, -item.d / 2, item.d / 2, '#cbd5e1', 2);
@@ -627,7 +627,7 @@ function renderFloorPlanSVG() {
     const sr = rectFromHouse(1.25 + sd.x, 3.35 + sd.x, 4.85 + sd.y, 8.05 + sd.y);
     el('rect', { x: sr.x, y: sr.y, width: sr.w, height: sr.h, fill: 'transparent', 'pointer-events': 'all', 'data-arch-id': 'stair', style: 'cursor:move' }, svg);
     const bd = archDelta('commonBath');
-    const br = rectFromHouse(1.25 + bd.x, 2.30 + bd.x, 4.87 + bd.y, 6.13 + bd.y);
+    const br = rectFromHouse(2.25 + bd.x, 3.45 + bd.x, 3.45 + bd.y, 4.68 + bd.y);
     el('rect', { x: br.x, y: br.y, width: br.w, height: br.h, fill: 'transparent', 'pointer-events': 'all', 'data-arch-id': 'commonBath', style: 'cursor:move' }, svg);
     [...DOORS.map(movedDoor), ...WINDOWS.map(movedWindow)].forEach((opening) => {
       const hit = openingHitBounds(opening);

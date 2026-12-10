@@ -1357,10 +1357,10 @@ function buildFurnitureItemGroup(item) {
       lBox(hw - 0.08, hw - 0.04, 0, 0.70, -hd + 0.04, hd - 0.04, MATS.woodMed);
       lBox(-0.035, 0.035, 0.74, 0.82, -0.16, -0.08, MATS.frame);
       lBox(-0.18, 0.18, 0.82, 1.12, -0.22, -0.18, MATS.frame);
-      lBox(-0.15, 0.15, 0.85, 1.09, -0.175, -0.17, MATS.mirror);
+      lBox(-0.15, 0.15, 0.85, 1.09, -0.175, -0.17, MATS.bookBlue);
       lBox(-0.20, 0.20, 0.75, 0.78, 0.02, 0.19, MATS.frame);
-      lBox(0.28, 0.43, 0.02, 0.46, -0.16, 0.16, MATS.frame);
-      lBox(0.31, 0.39, 0.47, 0.50, -0.08, 0.04, MATS.brass);
+      lBox(0.26, 0.38, 0.02, 0.46, -0.16, 0.16, MATS.frame);
+      lBox(0.29, 0.35, 0.47, 0.50, -0.08, 0.04, MATS.brass);
       lChair(-0.56, 0, -Math.PI / 2, true);
       break;
     }
@@ -1373,12 +1373,12 @@ function buildFurnitureItemGroup(item) {
       lBox(-hw + 0.035, hw - 0.035, height - 0.035, height, -hd, hd, MATS.woodMed);
       lBox(-hw + 0.035, hw - 0.035, 0.04, height - 0.04, hd - 0.025, hd, MATS.woodLight);
       shelfYs.forEach((sy) => lBox(-hw + 0.035, hw - 0.035, sy, sy + 0.035, -hd, hd, MATS.woodLight));
-      const bookMats = [0x2563eb, 0xb45309, 0x15803d, 0x7e22ce, 0xdc2626, 0x0f766e];
+      const bookMats = [MATS.bookBlue, MATS.sofaCushion, MATS.pillowAccent, MATS.bedBlanket, MATS.woodDark, MATS.sofaFabric];
       shelfYs.slice(0, 4).forEach((sy, row) => {
         for (let i = 0; i < 6; i++) {
           const bx = -hw + 0.09 + i * 0.175;
           const bh = 0.27 + ((i + row) % 3) * 0.035;
-          const bookMat = new THREE.MeshStandardMaterial({ color: bookMats[(i + row) % bookMats.length], roughness: 0.76 });
+          const bookMat = bookMats[(i + row) % bookMats.length];
           lBox(bx, bx + 0.12, sy + 0.04, sy + 0.04 + bh, -hd + 0.02, hd - 0.035, bookMat);
         }
       });

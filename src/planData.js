@@ -513,12 +513,12 @@ export const DEFAULT_FURNITURE = [
   { id: 'f_kitchen_l', type: 'kitchen_l', name: 'Open Kitchen L-Counter & Hob/Sink', hx: 2.50, hy: 12.97, w: 1.92, d: 2.66, rotDeg: 0 },
   { id: 'f_fridge', type: 'fridge', name: 'Double-Door Refrigerator', hx: 2.05, hy: 12.10, w: 0.72, d: 0.74, rotDeg: 180 },
   { id: 'f_dining_6', type: 'dining_set_6', name: 'Extendable 4-to-6-Seater Table', hx: 2.00, hy: 9.55, w: 0.90, d: 1.40, rotDeg: 0 },
-  { id: 'f_living_rug', type: 'rug', name: 'Living Area Rug', hx: 1.55, hy: 2.35, w: 1.20, d: 1.40, rotDeg: 0 },
-  { id: 'f_sectional', type: 'sofa3', name: 'Living Three-Seater Sofa', hx: 0.90, hy: 2.45, w: 2.00, d: 0.84, rotDeg: 90 },
-  { id: 'f_single_seat', type: 'lounge_chair', name: 'Living Single Seat', hx: 2.76, hy: 2.35, w: 0.58, d: 0.62, rotDeg: 90 },
-  { id: 'f_coffee_tbl', type: 'coffee_table', name: 'Living Coffee Table', hx: 2.00, hy: 2.35, w: 0.60, d: 0.72, rotDeg: 0 },
-  { id: 'f_library', type: 'bookcase', name: 'Timber Living Book Library', hx: 0.47, hy: 3.15, w: 1.25, d: 0.22, rotDeg: 90 },
-  { id: 'f_desktop', type: 'desktop_desk', name: 'Living Desktop Workstation', hx: 2.92, hy: 0.95, w: 0.90, d: 0.52, rotDeg: 0 },
+  { id: 'f_living_rug', type: 'rug', name: 'Living Area Rug', hx: 1.50, hy: 2.05, w: 1.80, d: 1.50, rotDeg: 0 },
+  { id: 'f_sectional', type: 'sofa3', name: 'Living Three-Seater Sofa', hx: 0.80, hy: 2.10, w: 2.00, d: 0.84, rotDeg: 90 },
+  { id: 'f_single_seat', type: 'lounge_chair', name: 'Living Single Seat', hx: 2.45, hy: 2.05, w: 0.58, d: 0.62, rotDeg: 90 },
+  { id: 'f_coffee_tbl', type: 'coffee_table', name: 'Living Coffee Table', hx: 1.65, hy: 2.05, w: 0.60, d: 0.72, rotDeg: 0 },
+  { id: 'f_library', type: 'bookcase', name: 'Timber Living Book Library', hx: 0.47, hy: 3.75, w: 1.25, d: 0.22, rotDeg: 90 },
+  { id: 'f_desktop', type: 'desktop_desk', name: 'Living Desktop Workstation', hx: 3.00, hy: 0.90, w: 0.80, d: 0.52, rotDeg: 0 },
   { id: 'f_cbath_wc', type: 'indian_wc', name: 'Common Indian Squat WC', hx: 2.82, hy: 4.10, w: 0.62, d: 0.82, rotDeg: 0 },
   { id: 'f_cbath_tap', type: 'tap', name: 'Common WC Tap', hx: 2.90, hy: 4.50, w: 0.12, d: 0.12, rotDeg: 0 },
   { id: 'f_porch_ch1', type: 'lounge_chair', name: 'Porch Lounge Chair 1', hx: 2.50, hy: -0.78, w: 0.58, d: 0.62, rotDeg: 0 },
@@ -560,7 +560,7 @@ export const FURNITURE_CATALOG = [
   { type: 'laundry_set', name: 'Washing Machine + Rack', w: 1.44, d: 0.68 },
   { type: 'plant', name: 'Potted Plant', w: 0.48, d: 0.48 },
   { type: 'bookcase', name: 'Timber Book Library', w: 1.25, d: 0.22 },
-  { type: 'desktop_desk', name: 'Desktop Computer Workstation', w: 0.90, d: 0.52 },
+  { type: 'desktop_desk', name: 'Desktop Computer Workstation', w: 0.80, d: 0.52 },
 ];
 
 export function loadLayoutState() {
