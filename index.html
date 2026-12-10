@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Home Plan" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <title>3D House Plan • 5.735 Cents Plot</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="page-3d">
+  <div id="viewport"></div>
+  <div id="labels-layer"></div>
+
+  <header class="hud-top">
+    <div class="hud-brand">
+      <div>
+        <div class="brand-title">Dream Home — Interactive 3D Plan</div>
+        <div class="brand-sub" id="plot-dimensions">5.735-cent trapezoidal plot</div>
+      </div>
+    </div>
+    <div class="hud-actions">
+      <button class="nav-btn secondary hidden" id="btn-install-app" type="button">Install App</button>
+      <button class="nav-btn secondary" id="btn-share" type="button">Share Link</button>
+      <button class="nav-btn secondary" id="btn-edit-mode" type="button">Edit &amp; Move Items</button>
+      <button class="nav-btn secondary" id="btn-toggle-hud" type="button">Hide Controls</button>
+      <a class="nav-btn desktop-only-nav" href="2d-plan.html">
+        <span>Page 2: 2D Plan &amp; Areas</span>
+        <span aria-hidden="true">→</span>
+      </a>
+    </div>
+  </header>
+
+  <aside class="hud-controls">
+    <div class="ctrl-group">
+      <h4>Camera Views</h4>
+      <div class="seg-grid">
+        <button class="seg-btn active" data-cam="overview">3D Overview</button>
+        <button class="seg-btn" data-cam="top">Top Dollhouse</button>
+        <button class="seg-btn" data-cam="front">Front (South)</button>
+        <button class="seg-btn" data-cam="road">Road (West)</button>
+      </div>
+      <div style="margin-top: 5px;">
+        <button class="seg-btn" style="width:100%;" data-cam="interior">Step Inside Living Room</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <h4>Measurement Units</h4>
+      <select id="unit-select-3d" class="add-select" aria-label="Choose measurement units">
+        <option value="both">Meters + Feet</option>
+        <option value="ft">Feet &amp; Sq.Ft</option>
+        <option value="m">Meters &amp; m²</option>
+      </select>
+    </div>
+
+    <div class="ctrl-group">
+      <h4>Top Terrace / Slab</h4>
+      <div class="seg-grid cols-4">
+        <button class="seg-btn active" data-roof="full">Terrace</button>
+        <button class="seg-btn" data-roof="cutaway">Ghost</button>
+        <button class="seg-btn" data-roof="wire">Wire</button>
+        <button class="seg-btn" data-roof="off">Off</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <h4>Time / Lighting</h4>
+      <div class="seg-grid cols-3">
+        <button class="seg-btn active" data-light="day">Day</button>
+        <button class="seg-btn" data-light="sunset">Evening</button>
+        <button class="seg-btn" data-light="night">Night</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <h4>Layers &amp; Orientation</h4>
+      <div class="toggle-list">
+        <label class="toggle-row">
+          <span>Show 5.735 Cent Plot &amp; Yard</span>
+          <input type="checkbox" id="toggle-yard" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Show All Furniture</span>
+          <input type="checkbox" id="toggle-furniture" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Show Room &amp; Plot Labels</span>
+          <input type="checkbox" id="toggle-labels" checked />
+        </label>
+        <label class="toggle-row" title="Flip Living/Dining/Kitchen onto the West Road Side">
+          <span>Flip Living to Road Side (W)</span>
+          <input type="checkbox" id="toggle-mirror" />
+        </label>
+      </div>
+    </div>
+
+    <div class="edit-section hidden" id="edit-panel">
+      <div class="ctrl-group">
+        <h4>Move House on 5.735 Cent Plot</h4>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Front Yard (South):</span>
+            <strong id="lbl-front-setback">16′5″ front / 11′4″ rear</strong>
+          </div>
+          <input type="range" id="slider-house-y" min="3.6" max="9.6" step="0.1" value="6.6" />
+        </div>
+        <div class="slider-row" style="margin-top:4px;">
+          <div class="slider-head">
+            <span>West ↔ East Shift:</span>
+            <strong id="lbl-side-shift">+0′0″</strong>
+          </div>
+          <input type="range" id="slider-house-x" min="-0.9" max="0.9" step="0.05" value="0" />
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <h4>Add Furniture</h4>
+        <div class="add-row">
+          <select id="add-furniture-select" class="add-select"></select>
+          <button class="seg-btn" id="btn-add-furniture" type="button" style="flex:0 0 auto;padding:5px 10px;">+ Add</button>
+        </div>
+      </div>
+
+      <label class="toggle-row">
+        <span>Snap to 10 cm Grid</span>
+        <input type="checkbox" id="toggle-snap" checked />
+      </label>
+
+      <div class="edit-row-btns">
+        <button class="seg-btn" id="btn-undo" type="button">Undo</button>
+        <button class="seg-btn danger" id="btn-reset" type="button">Reset Plan</button>
+      </div>
+    </div>
+
+    <div class="stat-mini">
+      <div><span>Total Plot:</span><strong id="stat-plot">—</strong></div>
+      <div><span>House Built-Up:</span><strong id="stat-built">—</strong></div>
+      <div><span>Unused Open Yard:</span><strong id="stat-open">—</strong></div>
+    </div>
+  </aside>
+
+  <div class="compass-box" title="North Compass">
+    <div class="compass-ring" id="compass-needle">
+      <span class="compass-n">N</span>
+      <div class="compass-arrow"></div>
+    </div>
+  </div>
+
+  <div class="room-card hidden" id="room-card"></div>
+
+  <div class="item-inspector hidden" id="item-inspector">
+    <div class="ii-head">
+      <div class="ii-title" id="ii-title">Selected Item</div>
+      <button class="seg-btn" id="ii-close" type="button" style="padding:2px 8px;">Done</button>
+    </div>
+    <div class="ii-coords" id="ii-coords">Pos: — • Rot: —</div>
+    <div class="edit-row-btns">
+      <button class="seg-btn" id="ii-rot-l" type="button">↺ -45°</button>
+      <button class="seg-btn" id="ii-rot-r" type="button">↻ +45°</button>
+      <button class="seg-btn" id="ii-rot-90" type="button">↻ 90°</button>
+    </div>
+    <div class="edit-row-btns">
+      <button class="seg-btn" data-nudge="-0.1,0" type="button">←</button>
+      <button class="seg-btn" data-nudge="0,0.1" type="button">↑</button>
+      <button class="seg-btn" data-nudge="0,-0.1" type="button">↓</button>
+      <button class="seg-btn" data-nudge="0.1,0" type="button">→</button>
+    </div>
+    <div class="edit-row-btns">
+      <button class="seg-btn" id="ii-dup" type="button">Duplicate</button>
+      <button class="seg-btn danger" id="ii-del" type="button">Delete</button>
+    </div>
+  </div>
+
+  <div class="hud-hint" id="hud-hint">
+    Drag to orbit • Right-drag to pan • Scroll to zoom • Click any room floor for exact dimensions
+  </div>
+
+  <nav class="mobile-bottom-nav" aria-label="View Switcher">
+    <a class="mbn-tab active" href="index.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 4.5v11L12 22l-9-4.5v-11L12 2z"/><path d="M12 22V11"/><path d="M21 6.5l-9 4.5-9-4.5"/></svg>
+      <span>3D View</span>
+    </a>
+    <a class="mbn-tab" href="2d-plan.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/><path d="M12 3v18"/></svg>
+      <span>2D View</span>
+    </a>
+  </nav>
+
+  <script src="dist/bundle3d.js"></script>
+</body>
+</html>

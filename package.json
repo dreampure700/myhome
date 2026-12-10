@@ -1,0 +1,20 @@
+{
+  "name": "home-plan",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "esbuild src/main3d.js --bundle --format=iife --minify --outfile=dist/bundle3d.js && esbuild src/main2d.js --bundle --format=iife --minify --outfile=dist/bundle2d.js",
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
