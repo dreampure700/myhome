@@ -316,26 +316,26 @@ function renderFloorPlanSVG() {
     switch (item.type) {
       case 'kitchen_u': {
         const hw = item.w / 2, hd = item.d / 2;
-        // Keep a 0.90 m north-west opening to the laundry while forming a compact U around the work aisle.
-        lBox(-hw, -hw + 0.60, -hd + 0.15, hd - 0.60, '#cbd5e1', 1);
-        lBox(hw - 0.60, hw, -hd + 0.95, hd - 0.60, '#cbd5e1', 1);
-        lBox(-hw + 0.90, hw, hd - 0.60, hd, '#cbd5e1', 1);
-        lBox(-hw + 0.04, -hw + 0.56, -hd + 0.18, hd - 0.63, '#e2e8f0', 0);
-        lBox(hw - 0.56, hw - 0.04, -hd + 0.98, hd - 0.63, '#e2e8f0', 0);
-        lBox(-hw + 0.93, hw - 0.04, hd - 0.56, hd - 0.04, '#e2e8f0', 0);
-        const hobX = -hw + 0.30, hobY = -0.175;
+        // West run (Sink under W7), South run (Hob), North run (Prep with NW D8 gap & NE fridge clearance)
+        lBox(-hw, -hw + 0.60, -hd + 0.60, hd - 0.85, '#cbd5e1', 1);
+        lBox(-hw, hw - 0.85, -hd, -hd + 0.60, '#cbd5e1', 1);
+        lBox(-hw + 1.05, hw - 0.85, hd - 0.60, hd, '#cbd5e1', 1);
+        lBox(-hw + 0.04, -hw + 0.56, -hd + 0.63, hd - 0.88, '#e2e8f0', 0);
+        lBox(-hw + 0.04, hw - 0.88, -hd + 0.04, -hd + 0.56, '#e2e8f0', 0);
+        lBox(-hw + 1.08, hw - 0.88, hd - 0.56, hd - 0.04, '#e2e8f0', 0);
+        const hobX = -0.35, hobY = -hd + 0.30;
         lBox(hobX - 0.23, hobX + 0.23, hobY - 0.22, hobY + 0.22, '#334155', 2);
         [-0.11, 0.11].forEach((dx) => [-0.10, 0.10].forEach((dy) => {
-          el('circle', { cx: dx * sX * S + hobX * sX * S, cy: -(hobY + dy) * S, r: 0.065 * S, fill: '#111827', stroke: '#94a3b8', 'stroke-width': 0.7 }, g);
+          el('circle', { cx: (hobX + dx) * sX * S, cy: -(hobY + dy) * S, r: 0.065 * S, fill: '#111827', stroke: '#94a3b8', 'stroke-width': 0.7 }, g);
         }));
-        const sinkX = hw - 0.30, sinkY = 0.075;
-        lBox(sinkX - 0.22, sinkX + 0.22, sinkY - 0.19, sinkY + 0.19, '#64748b', 5);
-        lBox(sinkX - 0.17, sinkX + 0.17, sinkY - 0.14, sinkY + 0.14, '#cbd5e1', 5);
+        const sinkX = -hw + 0.30, sinkY = 0.10;
+        lBox(sinkX - 0.20, sinkX + 0.20, sinkY - 0.22, sinkY + 0.22, '#64748b', 5);
+        lBox(sinkX - 0.15, sinkX + 0.15, sinkY - 0.17, sinkY + 0.17, '#cbd5e1', 5);
         el('circle', { cx: sinkX * sX * S, cy: -sinkY * S, r: 0.045 * S, fill: '#0f766e', stroke: strokeCol, 'stroke-width': 0.6 }, g);
-        const chopY = hd - 0.30;
-        lBox(-0.48, 0.33, chopY - 0.22, chopY + 0.22, '#b88656', 3);
-        [[-0.27, -0.08, '#16a34a'], [-0.09, 0.02, '#dc2626'], [0.12, 0.08, '#eab308']].forEach(([x, y, fill]) => {
-          el('circle', { cx: x * sX * S, cy: -(chopY + y) * S, r: 0.045 * S, fill }, g);
+        const chopX = 0.10, chopY = hd - 0.30;
+        lBox(chopX - 0.45, chopX + 0.45, chopY - 0.20, chopY + 0.20, '#b88656', 3);
+        [[-0.25, -0.05, '#16a34a'], [-0.05, 0.04, '#dc2626'], [0.18, 0.07, '#eab308']].forEach(([x, y, fill]) => {
+          el('circle', { cx: (chopX + x) * sX * S, cy: -(chopY + y) * S, r: 0.045 * S, fill }, g);
         });
         break;
       }
@@ -487,11 +487,11 @@ function renderFloorPlanSVG() {
 
   layoutState.furniture.forEach(drawItem2D);
 
-  // Kitchen work triangle: shortest practical paths between cooling, washing and cooking zones.
+  // Kitchen work triangle uses standing/access points in the West Kitchen
   const kitchenTriangle = [
-    { id: 'fridge', hx: 1.30, hy: 11.70, label: 'ഫ്രിഡ്ജ്' },
-    { id: 'hob', hx: 0.60, hy: 12.60, label: 'ഹോബ്' },
-    { id: 'sink', hx: 3.15, hy: 12.85, label: 'സിങ്ക്' },
+    { id: 'fridge', hx: -0.90, hy: 11.88, label: 'ഫ്രിഡ്ജ്' },
+    { id: 'hob', hx: -2.00, hy: 9.85, label: 'ഹോബ്' },
+    { id: 'sink', hx: -2.55, hy: 10.82, label: 'സിങ്ക്' },
   ];
   el('polyline', {
     points: [...kitchenTriangle, kitchenTriangle[0]].map((p) => `${tx(p.hx)},${ty(p.hy)}`).join(' '),
@@ -503,10 +503,14 @@ function renderFloorPlanSVG() {
     textEl(p.label, { x: px + 8, y: py - 6, 'font-size': 8, 'font-weight': 800, fill: '#166534' }, svg);
   });
   [
-    { x: 0.95, y: 12.15, label: '1.14 മീ' },
-    { x: 1.875, y: 12.725, label: '2.56 മീ' },
-    { x: 2.225, y: 12.275, label: '2.18 മീ' },
-  ].forEach((edge) => textEl(edge.label, { x: tx(edge.x), y: ty(edge.y), 'font-size': 7, 'font-weight': 700, fill: '#166534' }, svg));
+    { from: 0, to: 1, x: -1.45, y: 10.86 },
+    { from: 1, to: 2, x: -2.28, y: 10.33 },
+    { from: 2, to: 0, x: -1.72, y: 11.35 },
+  ].forEach((edge) => {
+    const a = kitchenTriangle[edge.from], b = kitchenTriangle[edge.to];
+    const distance = Math.hypot(a.hx - b.hx, a.hy - b.hy);
+    textEl(fmtLenShort(distance), { x: tx(edge.x), y: ty(edge.y), 'font-size': 7, 'font-weight': 700, fill: '#166534' }, svg);
+  });
 
   // ==================== WALLS WITH OPENING CUTOUTS ====================
   const wallG = el('g', { fill: '#1e293b' }, svg);
@@ -562,6 +566,18 @@ function renderFloorPlanSVG() {
   // ==================== DOORS (SWING ARC + TAG) ====================
   const doorG = el('g', {}, svg);
   DOORS.map(movedDoor).forEach((d) => {
+    if (d.openArch) {
+      if (d.orientation === 'H') {
+        const x0 = tx(d.x0), x1 = tx(d.x1), y0 = ty(d.y);
+        el('line', { x1: x0, y1: y0, x2: x1, y2: y0, stroke: '#92400e', 'stroke-width': 1.6, 'stroke-dasharray': '4,3' }, doorG);
+        textEl(d.id, { x: (x0 + x1) / 2, y: y0 + 11, 'font-size': 8, 'font-weight': 700, fill: '#92400e', 'text-anchor': 'middle' }, doorG);
+      } else {
+        const px = tx(d.x), y0 = ty(d.y0), y1 = ty(d.y1);
+        el('line', { x1: px, y1: y0, x2: px, y2: y1, stroke: '#92400e', 'stroke-width': 1.6, 'stroke-dasharray': '4,3' }, doorG);
+        textEl(d.id, { x: px + (state.mirrorX ? -16 : 16), y: (y0 + y1) / 2 + 3, 'font-size': 7.5, 'font-weight': 700, fill: '#92400e', 'text-anchor': 'middle' }, doorG);
+      }
+      return;
+    }
     if (d.pocket && d.orientation === 'V') {
       const x = tx(d.x + (state.mirrorX ? -0.06 : 0.06));
       const y0 = ty(d.y0), y1 = ty(d.y1);

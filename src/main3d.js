@@ -771,7 +771,7 @@ function buildHouse() {
         leafRGrp.position.set(pR.x, P, pR.z);
         leafRGrp.rotation.y = (state.mirrorX ? 1 : -1) * -0.12;
         houseGroup.add(leafRGrp);
-      } else {
+      } else if (!d.openArch) {
         const leafW = len - frameT * 2;
         const hxHinge = d.hingeEnd === 'start' ? d.x0 + frameT : d.x1 - frameT;
         const dirSign = d.hingeEnd === 'start' ? 1 : -1;
@@ -797,6 +797,7 @@ function buildHouse() {
         addHouseBox(houseGroup, xMin + 0.015, xMax - 0.015, d.y0 + frameT, d.y1 - frameT, P + 0.03, P + d.height - frameT, MATS.woodMed);
         return;
       }
+      if (d.openArch) return;
 
       const leafW = len - frameT * 2;
       const hyHinge = d.hingeEnd === 'start' ? d.y0 + frameT : d.y1 - frameT;
@@ -1102,49 +1103,53 @@ function buildFurnitureItemGroup(item) {
   switch (item.type) {
     case 'kitchen_u': {
       const hw = item.w / 2, hd = item.d / 2;
+      // U-counter along West (Sink under W7), South (Hob + Chimney), and North (Prep + NW gap to Laundry / NE space for Fridge)
       const runs = [
-        [-hw, -hw + 0.60, -hd + 0.15, hd - 0.60],
-        [hw - 0.60, hw, -hd + 0.95, hd - 0.60],
-        [-hw + 0.90, hw, hd - 0.60, hd],
+        [-hw, -hw + 0.60, -hd + 0.85, hd - 0.60],
+        [-hw, hw - 0.85, hd - 0.60, hd],
+        [-hw + 1.05, hw - 0.85, -hd, -hd + 0.60],
       ];
       runs.forEach(([x0, x1, z0, z1]) => {
         lBox(x0, x1, 0, 0.84, z0, z1, MATS.cabinet);
         lBox(x0 - 0.015, x1 + 0.015, 0.84, 0.90, z0 - 0.015, z1 + 0.015, MATS.granite);
       });
-      // Drawer fronts face the center aisle on all three worktop runs.
-      [-1, 0, 1].forEach((i) => lBox(-hw + 0.57, -hw + 0.60, 0.18, 0.48, i * 0.52 - 0.20, i * 0.52 + 0.20, MATS.woodLight));
-      [-1, 0, 1].forEach((i) => lBox(hw - 0.60, hw - 0.57, 0.18, 0.48, i * 0.48 - 0.16, i * 0.48 + 0.16, MATS.woodLight));
-      [-0.45, 0.15, 0.75, 1.35].forEach((x) => lBox(x - 0.22, x + 0.22, 0.18, 0.48, hd - 0.60, hd - 0.57, MATS.woodLight));
+      // Drawer fronts face the open kitchen aisle
+      [-0.45, 0.05, 0.55].forEach((z) => lBox(-hw + 0.57, -hw + 0.60, 0.18, 0.48, z - 0.20, z + 0.20, MATS.woodLight));
+      [-1.15, -0.55, 0.05, 0.55].forEach((x) => lBox(x - 0.22, x + 0.22, 0.18, 0.48, hd - 0.60, hd - 0.57, MATS.woodLight));
+      [-0.40, 0.15, 0.65].forEach((x) => lBox(x - 0.20, x + 0.20, 0.18, 0.48, -hd + 0.57, -hd + 0.60, MATS.woodLight));
 
-      const hobX = -hw + 0.30, hobZ = -0.175;
+      // 4-burner gas hob & overhead chimney along South solid wall
+      const hobX = -0.35, hobZ = hd - 0.30;
       lBox(hobX - 0.23, hobX + 0.23, 0.90, 0.93, hobZ - 0.22, hobZ + 0.22, MATS.frame);
       [-0.11, 0.11].forEach((dx) => [-0.10, 0.10].forEach((dz) => {
         const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.018, 16), MATS.steel);
-        burner.position.set(hobX + dx, 0.945, hobZ + dz);
+        burner.position.set((hobX + dx) * sX, 0.945, hobZ + dz);
         grp.add(burner);
       }));
-      lBox(-hw + 0.02, -hw + 0.045, 0.93, 1.55, hobZ - 0.28, hobZ + 0.28, MATS.granite);
-      lBox(-hw + 0.02, -hw + 0.58, 1.86, 2.04, hobZ - 0.25, hobZ + 0.25, MATS.steel);
-      lBox(-hw + 0.18, -hw + 0.43, 2.04, 2.62, hobZ - 0.11, hobZ + 0.11, MATS.steel);
+      lBox(hobX - 0.28, hobX + 0.28, 0.93, 1.55, hd - 0.045, hd - 0.02, MATS.granite);
+      lBox(hobX - 0.25, hobX + 0.25, 1.86, 2.04, hd - 0.58, hd - 0.02, MATS.steel);
+      lBox(hobX - 0.11, hobX + 0.11, 2.04, 2.62, hd - 0.43, hd - 0.18, MATS.steel);
 
-      const sinkX = hw - 0.30, sinkZ = 0.075;
-      lBox(sinkX - 0.23, sinkX + 0.23, 0.90, 0.93, sinkZ - 0.19, sinkZ + 0.19, MATS.steel);
-      lBox(sinkX - 0.18, sinkX + 0.18, 0.91, 0.925, sinkZ - 0.14, sinkZ + 0.14, MATS.frame);
+      // Recessed stainless sink under West kitchen window W7
+      const sinkX = -hw + 0.30, sinkZ = -0.10;
+      lBox(sinkX - 0.20, sinkX + 0.20, 0.90, 0.93, sinkZ - 0.23, sinkZ + 0.23, MATS.steel);
+      lBox(sinkX - 0.15, sinkX + 0.15, 0.91, 0.925, sinkZ - 0.18, sinkZ + 0.18, MATS.frame);
       const faucetStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 10), MATS.chrome);
-      faucetStem.position.set(sinkX + 0.16, 1.02, sinkZ - 0.08);
+      faucetStem.position.set((sinkX - 0.16) * sX, 1.02, sinkZ);
       grp.add(faucetStem);
-      lBox(sinkX + 0.10, sinkX + 0.23, 1.11, 1.14, sinkZ - 0.10, sinkZ - 0.06, MATS.chrome);
+      lBox(sinkX - 0.22, sinkX - 0.08, 1.11, 1.14, sinkZ - 0.02, sinkZ + 0.02, MATS.chrome);
 
-      const chopX = -0.075, chopZ = hd - 0.30;
-      lBox(chopX - 0.47, chopX + 0.43, 0.905, 0.93, chopZ - 0.22, chopZ + 0.22, MATS.woodLight);
+      // Prep chopping board on North counter
+      const chopX = 0.10, chopZ = -hd + 0.30;
+      lBox(chopX - 0.45, chopX + 0.45, 0.905, 0.93, chopZ - 0.20, chopZ + 0.20, MATS.woodLight);
       [
-        [-0.28, -0.05, MATS.kidsBlanket1],
-        [-0.08, 0.05, MATS.pillowAccent],
-        [0.16, 0.09, MATS.sofaCushion],
+        [-0.25, -0.05, MATS.kidsBlanket1],
+        [-0.05, 0.05, MATS.pillowAccent],
+        [0.18, 0.08, MATS.sofaCushion],
       ].forEach(([dx, dz, material]) => {
         const vegetable = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), material);
         vegetable.scale.set(1.2, 0.38, 0.8);
-        vegetable.position.set(chopX + dx, 0.965, chopZ + dz);
+        vegetable.position.set((chopX + dx) * sX, 0.965, chopZ + dz);
         grp.add(vegetable);
       });
       break;

@@ -92,20 +92,20 @@ export const ROOMS = [
     y1: 11.25,
     color: '#e5ead8',
     floorType: 'tile_warm',
-    notes: 'Bright dining zone with compact extendable six-seat table and wide east window; open to kitchen with a full-width ceiling curtain track.',
+    notes: 'Bright dining zone with compact extendable six-seat table and wide east window W2; opens directly west into the Kitchen via D_KITCH and north into Bedroom 3 via D5.',
   },
   {
     id: 'kitchen',
     name: 'U-രൂപത്തിലുള്ള തുറന്ന അടുക്കള',
     shortName: 'അടുക്കള',
     wing: 'public',
-    x0: 0.30,
-    x1: 3.45,
-    y0: 11.25,
-    y1: 14.30,
+    x0: -3.45,
+    x1: 0.15,
+    y0: 9.0334,
+    y1: 12.40,
     color: '#f2e1d5',
     floorType: 'tile_slate',
-    notes: 'U-രൂപത്തിലുള്ള തുറന്ന അടുക്കള: ഇടത് കൗണ്ടറിൽ ഹോബ്, വലത് കൗണ്ടറിൽ ജനലിനടിയിൽ സിങ്ക്, പ്രവേശനത്തോട് ചേർന്ന് ഫ്രിഡ്ജ്. വടക്കൻ കൗണ്ടറിൽ 1.65 മീ നീളമുള്ള പച്ചക്കറി മുറിക്കൽ/തയ്യാറാക്കൽ സ്ഥലം. ഫ്രിഡ്ജ്–ഹോബ് 1.14 മീ, ഹോബ്–സിങ്ക് 2.56 മീ, സിങ്ക്–ഫ്രിഡ്ജ് 2.18 മീ; നടുവിൽ 1.95 മീ പ്രവർത്തനവഴി. വടക്കുപടിഞ്ഞാറ് 0.90 മീ തുറപ്പ് ലാണ്ട്രി പ്രവേശനത്തിനായി ഒഴിവാക്കിയിരിക്കുന്നു. ഹോബിന് മുകളിൽ എക്സ്ഹോസ്റ്റ് ചിമ്മിനിയും ചൂട് താങ്ങുന്ന ബാക്ക്‌സ്‌പ്ലാഷും നൽകുക. ഡൈനിംഗിനോട് കർട്ടൻ ഉപയോഗിച്ച് അടയ്ക്കാം.',
+    notes: 'പടിഞ്ഞാറൻ വിങ്ങിൽ (3.60 × 3.37 മീ) U-രൂപത്തിലുള്ള വിശാലമായ അടുക്കള: ഡൈനിംഗിൽ നിന്ന് D_KITCH വഴി നേരിട്ട് പ്രവേശനം, തെക്കൻ കൗണ്ടറിൽ ഹോബും ചിമ്മിനിയും, പടിഞ്ഞാറൻ W7 ജനലിനടിയിൽ സിങ്കും, വടക്കൻ കൗണ്ടറിൽ പ്രെപ്പ്/ചോപ്പിംഗ് ഏരിയയും ഫ്രിഡ്ജും. വടക്കുപടിഞ്ഞാറ് D8 വഴി ലോൺട്രി & സ്റ്റോറിലേക്ക് നേരിട്ടുള്ള പ്രവേശനം.',
   },
   {
     id: 'bedroom_1',
@@ -118,7 +118,7 @@ export const ROOMS = [
     y1: 3.5667,
     color: '#dde5f0',
     floorType: 'wood',
-    notes: 'Bedroom 1; same planned floor area as Bedrooms 2 and 3.',
+    notes: 'Bedroom 1; same planned floor area as Bedroom 2.',
   },
   {
     id: 'bath_1',
@@ -157,46 +157,46 @@ export const ROOMS = [
     y1: 8.9334,
     color: '#e2ecdf',
     floorType: 'wood_light',
-    notes: 'Bedroom 2; same planned floor area as Bedrooms 1 and 3.',
+    notes: 'Bedroom 2; same planned floor area as Bedroom 1.',
   },
   {
     id: 'kids_room',
     name: 'Bedroom 3',
     shortName: 'Bedroom 3',
     wing: 'private',
-    x0: -3.45,
-    x1: 0.15,
-    y0: 9.0334,
-    y1: 12.40,
+    x0: 0.30,
+    x1: 3.45,
+    y0: 11.25,
+    y1: 14.30,
     color: '#eae0f0',
     floorType: 'wood_light',
-    notes: 'Bedroom 3 follows Bedroom 2 directly and matches the other bedrooms in size; its ensuite bath and laundry/store are in the rear service band.',
+    notes: 'North-east Bedroom 3 (3.15 × 3.05 m) entered directly from Dining via D5, with private ensuite entry into Bath 3 via D4 across the spine wall.',
   },
   {
     id: 'bath_3',
     name: 'Bedroom 3 Ensuite (Bath 3)',
     shortName: 'Bath 3 (Bed 3)',
     wing: 'private',
-    x0: -3.45,
-    x1: -1.70,
+    x0: -1.60,
+    x1: 0.15,
     y0: 12.50,
     y1: 14.30,
     color: '#d4ebf2',
     floorType: 'tile_bath',
-    notes: 'Ensuite to Bedroom 3 in the rear service band; same 1.75 × 1.80 m floor size as Baths 1 and 2, with a high rear window and west-side ventilator.',
+    notes: 'Ensuite to Bedroom 3 (1.75 × 1.80 m), positioned beside Bedroom 3 with direct entry via D4 and exterior ventilation through rear window W8.',
   },
   {
     id: 'laundry_storage',
     name: 'Laundry & Storage Room',
     shortName: 'Laundry / Store',
     wing: 'private',
-    x0: -1.60,
-    x1: 0.15,
+    x0: -3.45,
+    x1: -1.70,
     y0: 12.50,
     y1: 14.30,
     color: '#efe7d6',
     floorType: 'tile_slate',
-    notes: 'Laundry and storage beside Bath 3. It opens without an internal door into the kitchen, which joins the dining area openly; D6 gives direct access to the rear yard.',
+    notes: 'North-west Laundry & Storage (1.75 × 1.80 m) directly behind the Kitchen via open doorway D8, with D6 opening to the rear yard.',
   },
 ];
 
@@ -226,22 +226,22 @@ export const WALLS = [
   { id: 'ext_north', x0: -3.65, y0: 14.30, x1: 3.65, y1: 14.50, exterior: true },
   { id: 'ext_west', x0: -3.65, y0: 0.20, x1: -3.45, y1: 14.30, exterior: true },
   { id: 'ext_east', x0: 3.45, y0: 0.20, x1: 3.65, y1: 14.30, exterior: true },
-  // Central Spine wall
-  { id: 'spine_south', x0: 0.15, y0: 0.20, x1: 0.30, y1: 12.40, exterior: false },
+  // Central Spine wall (runs full length to enclose Bedroom 3 from Kitchen and Bath 3)
+  { id: 'spine_south', x0: 0.15, y0: 0.20, x1: 0.30, y1: 14.30, exterior: false },
   // Private Wing Horizontal Partitions
   { id: 'part_mb_bath1', x0: -3.45, y0: 3.5667, x1: 0.15, y1: 3.6667, exterior: false },
   { id: 'part_bath1_bed2', x0: -3.45, y0: 5.4667, x1: 0.15, y1: 5.5667, exterior: false },
   { id: 'part_bed2_bed3', x0: -3.45, y0: 8.9334, x1: 0.15, y1: 9.0334, exterior: false },
   { id: 'part_bed3_service', x0: -3.45, y0: 12.40, x1: 0.15, y1: 12.50, exterior: false },
-  // Paired ensuite baths after Bedroom 1; Bath 3 and laundry after Bedroom 3
+  // Paired ensuite baths after Bedroom 1; Laundry (west) and Bath 3 (east) behind Kitchen
   { id: 'part_bath1_bath2', x0: -1.70, y0: 3.6667, x1: -1.60, y1: 5.4667, exterior: false },
   { id: 'part_bath3_laundry', x0: -1.70, y0: 12.50, x1: -1.60, y1: 14.30, exterior: false },
   // Built-in timber library partition wall between living seating and stair flight 1, leaving a clear 0.95 m west passage
   { id: 'screen_liv_din', x0: 1.25, y0: 4.68, x1: 2.35, y1: 4.78, exterior: false, height: 2.55 },
   { id: 'screen_return', x0: 1.25, y0: 4.46, x1: 1.33, y1: 4.78, exterior: false, height: 2.55 },
   { id: 'screen_wc_return', x0: 2.27, y0: 4.46, x1: 2.35, y1: 4.78, exterior: false, height: 2.55 },
-  // Curtain track between dining and kitchen
-  { id: 'curtain_dining_kitchen', x0: 0.30, y0: 11.20, x1: 3.45, y1: 11.30, exterior: false, height: 2.55, curtain: true },
+  // Partition wall between Dining and North-East Bedroom 3
+  { id: 'part_din_bed3', x0: 0.30, y0: 11.20, x1: 3.45, y1: 11.30, exterior: false },
   // Under-stair common WC enclosure beneath the upper east stair flight (y = 4.80..6.05)
   { id: 'cbath_west', x0: 2.25, y0: 4.80, x1: 2.35, y1: 6.05, exterior: false, height: 2.20 },
   { id: 'cbath_south', x0: 2.35, y0: 4.68, x1: 3.45, y1: 4.80, exterior: false, height: 2.55 },
@@ -318,28 +318,56 @@ export const DOORS = [
   },
   {
     id: 'D4',
-    label: 'D4 (Bath 3)',
-    wallId: 'part_bed3_service',
-    orientation: 'H',
-    x0: -3.10,
-    x1: -2.35,
-    y: 12.45,
-    thickness: 0.10,
+    label: 'D4 (Bath 3 from Bedroom 3)',
+    wallId: 'spine_south',
+    orientation: 'V',
+    x: 0.225,
+    y0: 12.80,
+    y1: 13.55,
+    thickness: 0.15,
     height: 2.05,
+    swingDir: '-x',
+    hingeEnd: 'end',
+  },
+  {
+    id: 'D5',
+    label: 'D5 (Bedroom 3 from Dining)',
+    wallId: 'part_din_bed3',
+    orientation: 'H',
+    x0: 0.45,
+    x1: 1.33,
+    y: 11.25,
+    thickness: 0.10,
+    height: 2.10,
     swingDir: '+y',
     hingeEnd: 'start',
   },
   {
-    id: 'D5',
-    label: 'D5 (Bedroom 3)',
+    id: 'D_KITCH',
+    label: 'D_KITCH (Dining → Kitchen Entrance)',
     wallId: 'spine_south',
     orientation: 'V',
     x: 0.225,
     y0: 9.25,
-    y1: 10.13,
+    y1: 10.65,
     thickness: 0.15,
-    height: 2.10,
+    height: 2.35,
+    openArch: true,
     swingDir: '-x',
+    hingeEnd: 'start',
+  },
+  {
+    id: 'D8',
+    label: 'D8 (Kitchen → Laundry / Store)',
+    wallId: 'part_bed3_service',
+    orientation: 'H',
+    x0: -2.65,
+    x1: -1.80,
+    y: 12.45,
+    thickness: 0.10,
+    height: 2.10,
+    openArch: true,
+    swingDir: '+y',
     hingeEnd: 'start',
   },
   {
@@ -347,13 +375,13 @@ export const DOORS = [
     label: 'D6 (Laundry to Rear Yard)',
     wallId: 'ext_north',
     orientation: 'H',
-    x0: -1.50,
-    x1: -0.60,
+    x0: -2.65,
+    x1: -1.80,
     y: 14.40,
     thickness: 0.20,
     height: 2.10,
     swingDir: '+y',
-    hingeEnd: 'start',
+    hingeEnd: 'end',
   },
   {
     id: 'D7',
@@ -374,21 +402,18 @@ export const WINDOWS = [
   { id: 'W1', label: 'W1', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 1.65, y1: 3.55, sill: 0.85, height: 1.35 },
   { id: 'W9', label: 'W9 (Stair Mid-Landing)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 6.75, y1: 7.80, sill: 1.85, height: 1.00 },
   { id: 'W2', label: 'W2', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 8.65, y1: 10.65, sill: 0.85, height: 1.35 },
-  { id: 'W3', label: 'W3', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 12.25, y1: 13.65, sill: 1.05, height: 1.15 },
-  { id: 'W4', label: 'W4 (അടുക്കള ജനൽ)', wallId: 'ext_north', orientation: 'H', x0: 1.85, x1: 3.05, y: 14.40, sill: 1.05, height: 1.15 },
-  { id: 'W11', label: 'W11 (അടുക്കള ജനൽ)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 11.15, y1: 12.20, sill: 0.90, height: 1.35 },
+  { id: 'W3', label: 'W3 (Bedroom 3 East)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 11.95, y1: 13.55, sill: 0.85, height: 1.35 },
+  { id: 'W4', label: 'W4 (Bedroom 3 North)', wallId: 'ext_north', orientation: 'H', x0: 1.55, x1: 2.85, y: 14.40, sill: 0.85, height: 1.35 },
   // High-level transfer windows keep bedroom doors private while assisting cross-ventilation.
   { id: 'W12', label: 'W12 (High Vent)', wallId: 'spine_south', orientation: 'V', x: 0.225, y0: 7.12, y1: 7.92, sill: 2.12, height: 0.58 },
-  { id: 'W13', label: 'W13 (High Vent)', wallId: 'spine_south', orientation: 'V', x: 0.225, y0: 10.22, y1: 11.02, sill: 2.12, height: 0.58 },
   { id: 'W14', label: 'W14 (High Vent)', wallId: 'spine_south', orientation: 'V', x: 0.225, y0: 1.00, y1: 1.80, sill: 2.12, height: 0.58 },
   { id: 'W5', label: 'W5', wallId: 'ext_south', orientation: 'H', x0: -2.40, x1: -0.90, y: 0.10, sill: 0.85, height: 1.35 },
   { id: 'W6', label: 'W6', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 1.25, y1: 2.95, sill: 0.85, height: 1.35 },
   { id: 'W10', label: 'W10', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 6.95, y1: 8.35, sill: 0.85, height: 1.35 },
-  { id: 'W7', label: 'W7 (Bedroom 3)', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 9.85, y1: 11.45, sill: 0.85, height: 1.35 },
-  { id: 'W8', label: 'W8 (Bath 3)', wallId: 'ext_north', orientation: 'H', x0: -3.20, x1: -1.90, y: 14.40, sill: 1.35, height: 0.85 },
+  { id: 'W7', label: 'W7 (അടുക്കള ജനൽ)', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 10.05, y1: 11.45, sill: 1.00, height: 1.20 },
+  { id: 'W8', label: 'W8 (Bath 3)', wallId: 'ext_north', orientation: 'H', x0: -1.25, x1: -0.35, y: 14.40, sill: 1.40, height: 0.70 },
   { id: 'V1', label: 'V1', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 4.70, y1: 5.30, sill: 1.75, height: 0.48 },
-  { id: 'V2', label: 'V2 (Bath 3 Vent)', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 13.3167, y1: 13.9167, sill: 1.75, height: 0.48 },
-  { id: 'W15', label: 'W15 (Laundry)', wallId: 'ext_north', orientation: 'H', x0: -0.35, x1: 0.10, y: 14.40, sill: 1.05, height: 1.15 },
+  { id: 'V2', label: 'V2 (Laundry Vent)', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 13.05, y1: 13.85, sill: 1.45, height: 0.65 },
   { id: 'W16', label: 'W16 (Under-Stair WC High Window)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 5.05, y1: 5.65, sill: 1.62, height: 0.48 },
 ];
 
@@ -447,7 +472,7 @@ export function fmtFeetInches(meters) {
 }
 
 export const LAYOUT_STORAGE_KEY = 'homeplan_edits_v8';
-const LAYOUT_SCHEMA_VERSION = 15;
+const LAYOUT_SCHEMA_VERSION = 16;
 
 function migrateSavedFurniture(items, version) {
   if (version >= 9) return items.map((it) => ({ ...it }));
@@ -510,8 +535,8 @@ export function getPlotHalfWidthAtY(py) {
 }
 
 export const DEFAULT_FURNITURE = [
-  { id: 'f_kitchen_l', type: 'kitchen_u', name: 'U-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ', hx: 1.875, hy: 12.775, w: 3.15, d: 3.05, rotDeg: 0 },
-  { id: 'f_fridge', type: 'fridge', name: 'അടുക്കള ഫ്രിഡ്ജ്', hx: 1.30, hy: 11.70, w: 0.72, d: 0.74, rotDeg: 0 },
+  { id: 'f_kitchen_l', type: 'kitchen_u', name: 'U-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ', hx: -1.65, hy: 10.72, w: 3.55, d: 3.32, rotDeg: 0 },
+  { id: 'f_fridge', type: 'fridge', name: 'അടുക്കള ഫ്രിഡ്ജ്', hx: -0.26, hy: 11.88, w: 0.72, d: 0.74, rotDeg: 0 },
   { id: 'f_dining_6', type: 'dining_set_6', name: 'Extendable 4-to-6-Seater Table', hx: 2.00, hy: 9.55, w: 0.90, d: 1.40, rotDeg: 0 },
   { id: 'f_living_rug', type: 'rug', name: 'Living Area Rug', hx: 2.28, hy: 2.75, w: 1.68, d: 2.15, rotDeg: 0 },
   { id: 'f_sectional', type: 'sofa3', name: 'Living Three-Seater Sofa', hx: 3.00, hy: 2.60, w: 1.96, d: 0.84, rotDeg: 90 },
@@ -536,14 +561,13 @@ export const DEFAULT_FURNITURE = [
   { id: 'f_bed2_bed', type: 'queen_bed', name: 'Bedroom 2 Queen Bed (75"×60")', hx: -2.40, hy: 7.25, w: 2.05, d: 1.62, rotDeg: 0 },
   { id: 'f_bed2_wardrobe', type: 'wardrobe', name: 'Bedroom 2 Wardrobe', hx: -0.45, hy: 8.55, w: 1.05, d: 0.62, rotDeg: 180 },
   { id: 'f_bed2_desk', type: 'desk', name: 'Bedroom 2 Study Desk', hx: -0.20, hy: 7.25, w: 0.60, d: 0.84, rotDeg: 0 },
-  // Bedroom 3 follows Bedroom 2; Bath 3 and laundry/storage sit behind it.
-  { id: 'f_kids_bunk1', type: 'queen_bed', name: 'Bedroom 3 Queen Bed (75"×60")', hx: -2.40, hy: 10.92, w: 2.05, d: 1.62, rotDeg: 0, colorKey: 'kidsBlanket1' },
-  { id: 'f_kids_desk1', type: 'desk', name: 'Bedroom 3 Study Desk 1', hx: -0.20, hy: 11.80, w: 0.60, d: 0.84, rotDeg: 0 },
-  { id: 'f_kids_desk2', type: 'desk', name: 'Bedroom 3 Study Desk 2', hx: -0.20, hy: 10.75, w: 0.60, d: 0.84, rotDeg: 0 },
-  { id: 'f_kids_ward1', type: 'wardrobe', name: 'Bedroom 3 Wardrobe', hx: -2.80, hy: 9.50, w: 1.05, d: 0.60, rotDeg: 180 },
-  { id: 'f_bath3_wc', type: 'wc', name: 'Bath 3 WC', hx: -3.04, hy: 13.40, w: 0.76, d: 0.58, rotDeg: 0 },
-  { id: 'f_bath3_sink', type: 'sink', name: 'Bath 3 Vanity Sink', hx: -2.04, hy: 13.40, w: 0.54, d: 0.60, rotDeg: 0 },
-  { id: 'f_laundry_set', type: 'laundry_set', name: 'Washer & Tall Storage (Kitchen Access)', hx: -0.72, hy: 12.90, w: 1.44, d: 0.68, rotDeg: 0 },
+  // Bedroom 3 (North-East, entered from Dining via D5; ensuite Bath 3 via D4; Laundry & Bath 3 in rear band)
+  { id: 'f_kids_bunk1', type: 'queen_bed', name: 'Bedroom 3 Queen Bed (75"×60")', hx: 2.40, hy: 12.25, w: 2.05, d: 1.62, rotDeg: 180, colorKey: 'kidsBlanket1' },
+  { id: 'f_kids_desk1', type: 'desk', name: 'Bedroom 3 Study Desk', hx: 2.45, hy: 13.98, w: 0.60, d: 0.84, rotDeg: -90 },
+  { id: 'f_kids_ward1', type: 'wardrobe', name: 'Bedroom 3 Wardrobe', hx: 0.90, hy: 13.98, w: 1.05, d: 0.60, rotDeg: 0 },
+  { id: 'f_bath3_wc', type: 'wc', name: 'Bath 3 WC', hx: -1.18, hy: 13.85, w: 0.76, d: 0.58, rotDeg: 0 },
+  { id: 'f_bath3_sink', type: 'sink', name: 'Bath 3 Vanity Sink', hx: -1.28, hy: 13.05, w: 0.54, d: 0.60, rotDeg: 180 },
+  { id: 'f_laundry_set', type: 'laundry_set', name: 'Washer & Tall Storage (Kitchen Access)', hx: -3.09, hy: 13.40, w: 1.44, d: 0.68, rotDeg: 90 },
 ];
 
 export const FURNITURE_CATALOG = [
@@ -579,6 +603,7 @@ export function loadLayoutState() {
       const commonBathRedesigned = savedVersion < 12;
       const commonBathRepositioned = savedVersion < 14;
       const kitchenReconfigured = savedVersion < 15;
+      const rearWingSwapped = savedVersion < 16;
       const hasSavedFurniture = Array.isArray(parsed?.furniture);
       const migratedBathHx = architectureShiftX ? oldBathHx - 0.125 : oldBathHx;
       const commonBathHx = commonBathRepositioned ? DEFAULT_ARCHITECTURE.commonBath.hx
@@ -597,10 +622,14 @@ export function loadLayoutState() {
         delete savedOpenings.W9;
         delete savedOpenings.W16;
       }
+      if (rearWingSwapped) {
+        ['D4', 'D5', 'D6', 'D8', 'D_KITCH', 'W3', 'W4', 'W7', 'W8', 'W11', 'W13', 'W15', 'V2'].forEach((id) => delete savedOpenings[id]);
+      }
       const savedFurniture = hasSavedFurniture
         ? migrateSavedFurniture(parsed.furniture, savedVersion)
         : DEFAULT_FURNITURE.map((it) => ({ ...it }));
-      const furniture = savedFurniture.filter((item) => item.id !== 'f_cbath_sink').map((item) => {
+      const rearResetIds = ['f_kitchen_l', 'f_fridge', 'f_kids_bunk1', 'f_kids_desk1', 'f_kids_ward1', 'f_bath3_wc', 'f_bath3_sink', 'f_laundry_set'];
+      const furniture = savedFurniture.filter((item) => item.id !== 'f_cbath_sink' && !(rearWingSwapped && item.id === 'f_kids_desk2')).map((item) => {
         let moved = architectureShiftX && item.id === 'f_cbath_wc'
           ? { ...item, hx: +(item.hx - 0.125).toFixed(2) }
           : { ...item };
@@ -608,7 +637,7 @@ export function loadLayoutState() {
           const fixture = DEFAULT_FURNITURE.find((candidate) => candidate.id === item.id);
           if (fixture) moved = { ...fixture };
         }
-        if (kitchenReconfigured && hasSavedFurniture && ['f_kitchen_l', 'f_fridge'].includes(item.id)) {
+        if ((kitchenReconfigured || rearWingSwapped) && hasSavedFurniture && rearResetIds.includes(item.id)) {
           const fixture = DEFAULT_FURNITURE.find((candidate) => candidate.id === item.id);
           if (fixture) moved = { ...fixture };
         }
@@ -627,8 +656,8 @@ export function loadLayoutState() {
           if (fixture) furniture.push({ ...fixture });
         });
       }
-      if (kitchenReconfigured) {
-        ['f_kitchen_l', 'f_fridge'].forEach((id) => {
+      if (kitchenReconfigured || rearWingSwapped) {
+        rearResetIds.forEach((id) => {
           if (furniture.some((item) => item.id === id)) return;
           const fixture = DEFAULT_FURNITURE.find((item) => item.id === id);
           if (fixture) furniture.push({ ...fixture });
