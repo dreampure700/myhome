@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
-  PLOT, HOUSE, ROOMS, PORCH, TERRACE_OPENING, WALLS, DOORS, WINDOWS,
+  PLOT, HOUSE, PORCH, TERRACE_OPENING,
   DEFAULT_ARCHITECTURE, FURNITURE_CATALOG, getPlotHalfWidthAtY, loadLayoutState, saveLayoutState, resetLayoutState,
-  computeAreaStats, fmtFeetInches,
+  computeAreaStats, fmtFeetInches, getActivePlanId, setActivePlanId, getPlanSpec,
 } from './planData.js';
 import { initPWA } from './pwa.js';
 
@@ -12,7 +12,10 @@ initPWA('btn-install-app');
 // World center along North-South axis so orbit sits cleanly in the middle of the plot
 const PLOT_MID_Y = PLOT.depthM / 2; // 12.275 m
 
-let layoutState = loadLayoutState();
+let currentPlanId = getActivePlanId();
+setActivePlanId(currentPlanId);
+let activePlan = getPlanSpec(currentPlanId);
+let layoutState = loadLayoutState(currentPlanId);
 const undoStack = [];
 const UNIT_MODE_STORAGE_KEY = 'homeplan_unit_mode';
 
@@ -78,17 +81,17 @@ function movedDoor(door) { return currentOpening(door); }
 function movedWindow(window) { return currentOpening(window); }
 
 function setOpeningOffset(id, desiredOffset) {
-  const opening = [...DOORS, ...WINDOWS].find((item) => item.id === id);
+  const opening = [...activePlan.doors, ...activePlan.windows].find((item) => item.id === id);
   if (!opening) return;
   const base = baseOpening(opening);
-  const wall = movedWall(WALLS.find((item) => item.id === opening.wallId));
+  const wall = movedWall(activePlan.walls.find((item) => item.id === opening.wallId));
   const horizontal = opening.orientation === 'H';
   const startKey = horizontal ? 'x0' : 'y0';
   const endKey = horizontal ? 'x1' : 'y1';
   const wallStart = horizontal ? wall.x0 : wall.y0;
   const wallEnd = horizontal ? wall.x1 : wall.y1;
   const width = base[endKey] - base[startKey];
-  const siblings = [...DOORS, ...WINDOWS].filter((item) => item.wallId === opening.wallId && item.id !== id)
+  const siblings = [...activePlan.doors, ...activePlan.windows].filter((item) => item.wallId === opening.wallId && item.id !== id)
     .map(currentOpening).sort((a, b) => a[startKey] - b[startKey]);
   const gap = 0.10;
   const zones = [];
@@ -634,7 +637,7 @@ function buildHouse() {
   addHouseBox(houseGroup, PORCH.x1 - 0.05 - pillarSize, PORCH.x1 - 0.05, PORCH.y0 + 0.05, PORCH.y0 + 0.05 + pillarSize, P - 0.02, P + 2.75, MATS.extWall);
 
   // Room Floors (clickable!)
-  ROOMS.forEach((sourceRoom) => {
+  activePlan.rooms.forEach((sourceRoom) => {
     const d = sourceRoom.id === 'common_bath' ? archDelta('commonBath') : { x: 0, y: 0 };
     const r = { ...sourceRoom, x0: sourceRoom.x0 + d.x, x1: sourceRoom.x1 + d.x, y0: sourceRoom.y0 + d.y, y1: sourceRoom.y1 + d.y };
     const fMat = FLOOR_MATS[r.floorType].clone();
@@ -658,7 +661,7 @@ function buildHouse() {
   addHouseBox(houseGroup, 0.30, 1.25, 4.80, 8.05, P + 0.021, P + 0.025, MATS.walkway, false, false);
 
   // Wall Builder with Opening Cutouts (special timber-slat treatment for screen_liv_din)
-  WALLS.forEach((sourceWall) => {
+  activePlan.walls.forEach((sourceWall) => {
     const wall = movedWall(sourceWall);
     if (wall.id === 'screen_return' || wall.id === 'screen_wc_return') {
       const h = wall.height || 2.55;
@@ -701,7 +704,7 @@ function buildHouse() {
 
     // Gather all doors and windows on this wall
     const openings = [];
-    DOORS.map(movedDoor).filter((d) => d.wallId === wall.id).forEach((d) => {
+    activePlan.doors.map(movedDoor).filter((d) => d.wallId === wall.id).forEach((d) => {
       openings.push({
         start: isH ? d.x0 : d.y0,
         end: isH ? d.x1 : d.y1,
@@ -709,7 +712,7 @@ function buildHouse() {
         top: d.height,
       });
     });
-    WINDOWS.map(movedWindow).filter((w) => w.wallId === wall.id).forEach((w) => {
+    activePlan.windows.map(movedWindow).filter((w) => w.wallId === wall.id).forEach((w) => {
       openings.push({
         start: isH ? w.x0 : w.y0,
         end: isH ? w.x1 : w.y1,
@@ -744,7 +747,7 @@ function buildHouse() {
   });
 
   // Doors (frame + slightly ajar leaf + handle)
-  DOORS.map(movedDoor).forEach((d) => {
+  activePlan.doors.map(movedDoor).forEach((d) => {
     const frameT = 0.05;
     if (d.orientation === 'H') {
       const len = d.x1 - d.x0;
@@ -833,7 +836,7 @@ function buildHouse() {
   });
 
   // Windows (outer frame, central mullion, sill, glass)
-  WINDOWS.map(movedWindow).forEach((w) => {
+  activePlan.windows.map(movedWindow).forEach((w) => {
     const fT = 0.045;
     if (w.orientation === 'H') {
       const y0 = w.y - 0.04, y1 = w.y + 0.04;
@@ -857,7 +860,7 @@ function buildHouse() {
   });
 
   const openingHitMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-  [...DOORS.map(movedDoor), ...WINDOWS.map(movedWindow)].forEach((opening) => {
+  [...activePlan.doors.map(movedDoor), ...activePlan.windows.map(movedWindow)].forEach((opening) => {
     const horizontal = opening.orientation === 'H';
     const p0 = horizontal ? houseToWorld(opening.x0, opening.y) : houseToWorld(opening.x, opening.y0);
     const p1 = horizontal ? houseToWorld(opening.x1, opening.y) : houseToWorld(opening.x, opening.y1);
@@ -1127,6 +1130,54 @@ function buildFurnitureItemGroup(item) {
   }
 
   switch (item.type) {
+    case 'kitchen_u_ne': {
+      const hw = item.w / 2, hd = item.d / 2;
+      const runs = [
+        [-hw, -hw + 0.60, -hd + 0.15, hd - 0.60],
+        [hw - 0.60, hw, -hd + 0.95, hd - 0.60],
+        [-hw + 0.90, hw, hd - 0.60, hd],
+      ];
+      runs.forEach(([x0, x1, z0, z1]) => {
+        lBox(x0, x1, 0, 0.84, z0, z1, MATS.cabinet);
+        lBox(x0 - 0.015, x1 + 0.015, 0.84, 0.90, z0 - 0.015, z1 + 0.015, MATS.granite);
+      });
+      [-1, 0, 1].forEach((i) => lBox(-hw + 0.57, -hw + 0.60, 0.18, 0.48, i * 0.52 - 0.20, i * 0.52 + 0.20, MATS.woodLight));
+      [-1, 0, 1].forEach((i) => lBox(hw - 0.60, hw - 0.57, 0.18, 0.48, i * 0.48 - 0.16, i * 0.48 + 0.16, MATS.woodLight));
+      [-0.45, 0.15, 0.75, 1.35].forEach((x) => lBox(x - 0.22, x + 0.22, 0.18, 0.48, hd - 0.60, hd - 0.57, MATS.woodLight));
+
+      const hobX = -hw + 0.30, hobZ = -0.175;
+      lBox(hobX - 0.23, hobX + 0.23, 0.90, 0.93, hobZ - 0.22, hobZ + 0.22, MATS.frame);
+      [-0.11, 0.11].forEach((dx) => [-0.10, 0.10].forEach((dz) => {
+        const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.018, 16), MATS.steel);
+        burner.position.set((hobX + dx) * sX, 0.945, hobZ + dz);
+        grp.add(burner);
+      }));
+      lBox(-hw + 0.02, -hw + 0.045, 0.93, 1.55, hobZ - 0.28, hobZ + 0.28, MATS.granite);
+      lBox(-hw + 0.02, -hw + 0.58, 1.86, 2.04, hobZ - 0.25, hobZ + 0.25, MATS.steel);
+      lBox(-hw + 0.18, -hw + 0.43, 2.04, 2.62, hobZ - 0.11, hobZ + 0.11, MATS.steel);
+
+      const sinkX = hw - 0.30, sinkZ = 0.075;
+      lBox(sinkX - 0.23, sinkX + 0.23, 0.90, 0.93, sinkZ - 0.19, sinkZ + 0.19, MATS.steel);
+      lBox(sinkX - 0.18, sinkX + 0.18, 0.91, 0.925, sinkZ - 0.14, sinkZ + 0.14, MATS.frame);
+      const faucetStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 10), MATS.chrome);
+      faucetStem.position.set((sinkX + 0.16) * sX, 1.02, sinkZ - 0.08);
+      grp.add(faucetStem);
+      lBox(sinkX + 0.10, sinkX + 0.23, 1.11, 1.14, sinkZ - 0.10, sinkZ - 0.06, MATS.chrome);
+
+      const chopX = -0.075, chopZ = hd - 0.30;
+      lBox(chopX - 0.47, chopX + 0.43, 0.905, 0.93, chopZ - 0.22, chopZ + 0.22, MATS.woodLight);
+      [
+        [-0.28, -0.05, MATS.kidsBlanket1],
+        [-0.08, 0.05, MATS.pillowAccent],
+        [0.16, 0.09, MATS.sofaCushion],
+      ].forEach(([dx, dz, material]) => {
+        const vegetable = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), material);
+        vegetable.scale.set(1.2, 0.38, 0.8);
+        vegetable.position.set((chopX + dx) * sX, 0.965, chopZ + dz);
+        grp.add(vegetable);
+      });
+      break;
+    }
     case 'kitchen_u': {
       const hw = item.w / 2, hd = item.d / 2;
       // U-counter along West (Sink under W7), South (Hob + Chimney), and North (Prep + NW gap to Laundry / NE space for Fridge)
@@ -1656,7 +1707,7 @@ function buildLabels() {
   labelAnchorEls.length = 0;
   if (!state.showLabels) return;
 
-  const stats = computeAreaStats();
+  const stats = computeAreaStats(currentPlanId);
 
   // Room labels
   stats.roomStats.forEach((r) => {
@@ -1894,7 +1945,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   const oHits = raycaster.intersectObjects(clickableOpeningMeshes, false);
   if (oHits.length > 0) {
     const id = oHits[0].object.userData.openingId;
-    const opening = [...DOORS, ...WINDOWS].find((item) => item.id === id);
+    const opening = [...activePlan.doors, ...activePlan.windows].find((item) => item.id === id);
     if (opening && raycaster.ray.intersectPlane(dragFloorPlane, dragIntersectPt)) {
       const hitHouse = worldToHouse(dragIntersectPt.x, dragIntersectPt.z);
       pushUndo();
@@ -1950,7 +2001,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   if (raycaster.ray.intersectPlane(dragFloorPlane, dragIntersectPt)) {
     const hPos = worldToHouse(dragIntersectPt.x, dragIntersectPt.z);
     if (draggingOpeningId) {
-      const opening = [...DOORS, ...WINDOWS].find((item) => item.id === draggingOpeningId);
+      const opening = [...activePlan.doors, ...activePlan.windows].find((item) => item.id === draggingOpeningId);
       const currentCoord = opening?.orientation === 'H' ? hPos.hx : hPos.hy;
       setOpeningOffset(draggingOpeningId, openingStartOffset + currentCoord - openingStartCoord);
       dragDidMove = true;
@@ -1981,7 +2032,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (draggingOpeningId) {
     if (!dragDidMove && undoStack.length > 0) undoStack.pop();
-    else saveLayoutState(layoutState);
+    else saveLayoutState(layoutState, currentPlanId);
     draggingOpeningId = null;
     controls.enabled = true;
     renderer.domElement.style.cursor = state.editMode ? 'crosshair' : 'grab';
@@ -1989,7 +2040,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   }
   if (draggingArchitecture) {
     if (!dragDidMove && undoStack.length > 0) undoStack.pop();
-    else saveLayoutState(layoutState);
+    else saveLayoutState(layoutState, currentPlanId);
     draggingArchitecture = null;
     controls.enabled = true;
     renderer.domElement.style.cursor = state.editMode ? 'crosshair' : 'grab';
@@ -1997,7 +2048,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   }
   if (draggingItem) {
     if (!dragDidMove && undoStack.length > 0) undoStack.pop();
-    else saveLayoutState(layoutState);
+    else saveLayoutState(layoutState, currentPlanId);
     draggingItem = null;
     controls.enabled = true;
     renderer.domElement.style.cursor = state.editMode ? 'crosshair' : 'grab';
@@ -2039,7 +2090,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 
 function showRoomDetails(roomId) {
   state.selectedRoomId = roomId;
-  const stats = computeAreaStats();
+  const stats = computeAreaStats(currentPlanId);
   if (roomId === 'porch') {
     roomCard.innerHTML = `
       <div class="rc-title">${PORCH.name}</div>
@@ -2093,14 +2144,14 @@ sliderHouseY.addEventListener('input', (e) => {
   layoutState.housePlacement.xOffsetM = Math.max(-maxShift, Math.min(maxShift, layoutState.housePlacement.xOffsetM));
   syncHouseSlidersUI();
   rebuildAll();
-  saveLayoutState(layoutState);
+  saveLayoutState(layoutState, currentPlanId);
 });
 
 sliderHouseX.addEventListener('input', (e) => {
   layoutState.housePlacement.xOffsetM = parseFloat(e.target.value);
   syncHouseSlidersUI();
   rebuildAll();
-  saveLayoutState(layoutState);
+  saveLayoutState(layoutState, currentPlanId);
 });
 
 // Populate Add Furniture Catalog
@@ -2127,7 +2178,7 @@ document.getElementById('btn-add-furniture').addEventListener('click', () => {
     rotDeg: 0,
   };
   layoutState.furniture.push(newItem);
-  saveLayoutState(layoutState);
+  saveLayoutState(layoutState, currentPlanId);
   buildFurniture();
   selectFurniture(newItem.id);
 });
@@ -2139,7 +2190,7 @@ document.getElementById('toggle-snap').addEventListener('change', (e) => {
 document.getElementById('btn-undo').addEventListener('click', () => {
   if (undoStack.length === 0) return;
   layoutState = JSON.parse(undoStack.pop());
-  saveLayoutState(layoutState);
+  saveLayoutState(layoutState, currentPlanId);
   syncHouseSlidersUI();
   rebuildAll();
   updateInspectorUI();
@@ -2147,7 +2198,7 @@ document.getElementById('btn-undo').addEventListener('click', () => {
 
 document.getElementById('btn-reset').addEventListener('click', () => {
   pushUndo();
-  layoutState = resetLayoutState();
+  layoutState = resetLayoutState(currentPlanId);
   state.selectedFurnitureId = null;
   syncHouseSlidersUI();
   rebuildAll();
@@ -2182,7 +2233,7 @@ function rotateSelected(deltaDeg) {
   pushUndo();
   item.rotDeg = (((item.rotDeg || 0) + deltaDeg) % 360 + 360) % 360;
   applyItemTransform(item);
-  saveLayoutState(layoutState);
+  saveLayoutState(layoutState, currentPlanId);
 }
 document.getElementById('ii-rot-l').addEventListener('click', () => rotateSelected(-45));
 document.getElementById('ii-rot-r').addEventListener('click', () => rotateSelected(45));
@@ -2197,7 +2248,7 @@ document.querySelectorAll('[data-nudge]').forEach((btn) => {
     item.hx = +(item.hx + (state.mirrorX ? -dx : dx)).toFixed(2);
     item.hy = +(item.hy + dy).toFixed(2);
     applyItemTransform(item);
-    saveLayoutState(layoutState);
+    saveLayoutState(layoutState, currentPlanId);
   });
 });
 
@@ -2207,7 +2258,7 @@ document.getElementById('ii-dup').addEventListener('click', () => {
   pushUndo();
   const copy = { ...item, id: `f_copy_${Date.now()}`, hx: +(item.hx + 0.4).toFixed(2), hy: +(item.hy - 0.4).toFixed(2) };
   layoutState.furniture.push(copy);
-  saveLayoutState(layoutState);
+  saveLayoutState(layoutState, currentPlanId);
   buildFurniture();
   selectFurniture(copy.id);
 });
@@ -2218,7 +2269,7 @@ document.getElementById('ii-del').addEventListener('click', () => {
   pushUndo();
   layoutState.furniture = layoutState.furniture.filter((f) => f.id !== item.id);
   state.selectedFurnitureId = null;
-  saveLayoutState(layoutState);
+  saveLayoutState(layoutState, currentPlanId);
   buildFurniture();
   updateInspectorUI();
 });
@@ -2245,7 +2296,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowUp') item.hy = +(item.hy + step).toFixed(2);
     if (e.key === 'ArrowDown') item.hy = +(item.hy - step).toFixed(2);
     applyItemTransform(item);
-    saveLayoutState(layoutState);
+    saveLayoutState(layoutState, currentPlanId);
   }
 });
 
@@ -2347,13 +2398,45 @@ document.getElementById('toggle-mirror').addEventListener('change', (e) => {
 });
 
 // Populate summary and header dimensions in the selected units.
+function syncPlanChrome() {
+  document.querySelectorAll('.plan-pill[data-plan]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.plan === currentPlanId);
+  });
+  const badgeEl = document.getElementById('plan-badge-3d');
+  if (badgeEl) badgeEl.textContent = activePlan.title;
+  document.querySelectorAll('a[href^="2d-plan.html"]').forEach((link) => {
+    link.setAttribute('href', `2d-plan.html?plan=${currentPlanId}`);
+  });
+}
+
+function switchPlan(nextPlanId) {
+  if (!nextPlanId || nextPlanId === currentPlanId) return;
+  currentPlanId = setActivePlanId(nextPlanId);
+  activePlan = getPlanSpec(currentPlanId);
+  layoutState = loadLayoutState(currentPlanId);
+  undoStack.length = 0;
+  state.selectedRoomId = null;
+  state.selectedFurnitureId = null;
+  roomCard.classList.add('hidden');
+  syncPlanChrome();
+  syncHouseSlidersUI();
+  rebuildAll();
+  populateSummary();
+  updateInspectorUI();
+}
+
+document.querySelectorAll('.plan-pill[data-plan]').forEach((btn) => {
+  btn.addEventListener('click', () => switchPlan(btn.dataset.plan));
+});
+
 function populateSummary() {
-  const stats = computeAreaStats();
-  document.getElementById('plot-dimensions').textContent = `5.735-cent trapezoidal plot · Front ${fmtLength(PLOT.frontSouthM)} · Road side ${fmtLength(PLOT.westRoadM)} · Rear ${fmtLength(PLOT.backNorthM)} · East ${fmtLength(PLOT.eastM)}`;
+  const stats = computeAreaStats(currentPlanId);
+  document.getElementById('plot-dimensions').textContent = `${activePlan.badge} · Front ${fmtLength(PLOT.frontSouthM)} · Road ${fmtLength(PLOT.westRoadM)}`;
   document.getElementById('stat-plot').textContent = `${PLOT.areaCents} Cents (${fmtArea(PLOT.areaSqM, PLOT.areaSqFt)})`;
   document.getElementById('stat-built').textContent = `${fmtArea(stats.totalBuiltSqM, stats.totalBuiltSqFt)} (${stats.usedPct}%)`;
   document.getElementById('stat-open').textContent = `${fmtArea(stats.openSqM, stats.openSqFt)} (${stats.openPct}%)`;
 }
+syncPlanChrome();
 populateSummary();
 
 // Restore mirror preference if toggled on Page 2

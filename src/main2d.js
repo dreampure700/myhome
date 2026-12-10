@@ -1,13 +1,16 @@
 import {
-  PLOT, HOUSE, ROOMS, PORCH, TERRACE_OPENING, WALLS, DOORS, WINDOWS,
+  PLOT, HOUSE, PORCH, TERRACE_OPENING,
   DEFAULT_ARCHITECTURE, getPlotHalfWidthAtY, loadLayoutState, saveLayoutState, resetLayoutState,
-  computeAreaStats, fmtFeetInches,
+  computeAreaStats, fmtFeetInches, getActivePlanId, setActivePlanId, getPlanSpec,
 } from './planData.js';
 import { initPWA } from './pwa.js';
 
 initPWA('btn-install-2d');
 
-let layoutState = loadLayoutState();
+let currentPlanId = getActivePlanId();
+setActivePlanId(currentPlanId);
+let activePlan = getPlanSpec(currentPlanId);
+let layoutState = loadLayoutState(currentPlanId);
 
 function archDelta(id) {
   const def = DEFAULT_ARCHITECTURE[id];
@@ -49,17 +52,17 @@ function movedDoor(door) { return currentOpening(door); }
 function movedWindow(window) { return currentOpening(window); }
 
 function setOpeningOffset(id, desiredOffset) {
-  const opening = [...DOORS, ...WINDOWS].find((item) => item.id === id);
+  const opening = [...activePlan.doors, ...activePlan.windows].find((item) => item.id === id);
   if (!opening) return;
   const base = baseOpening(opening);
-  const wall = movedWall(WALLS.find((item) => item.id === opening.wallId));
+  const wall = movedWall(activePlan.walls.find((item) => item.id === opening.wallId));
   const horizontal = opening.orientation === 'H';
   const startKey = horizontal ? 'x0' : 'y0';
   const endKey = horizontal ? 'x1' : 'y1';
   const wallStart = horizontal ? wall.x0 : wall.y0;
   const wallEnd = horizontal ? wall.x1 : wall.y1;
   const width = base[endKey] - base[startKey];
-  const siblings = [...DOORS, ...WINDOWS].filter((item) => item.wallId === opening.wallId && item.id !== id)
+  const siblings = [...activePlan.doors, ...activePlan.windows].filter((item) => item.wallId === opening.wallId && item.id !== id)
     .map(currentOpening).sort((a, b) => a[startKey] - b[startKey]);
   const gap = 0.10;
   const zones = [];
@@ -191,7 +194,7 @@ function renderFloorPlanSVG() {
   const host = document.getElementById('floorplan-host');
   host.innerHTML = '';
 
-  const stats = computeAreaStats();
+  const stats = computeAreaStats(currentPlanId);
   // ViewBox bounds in SVG px
   const vbX = -320, vbY = -890, vbW = 640, vbH = 1090;
   const svg = el('svg', {
@@ -327,6 +330,30 @@ function renderFloorPlanSVG() {
     }
 
     switch (item.type) {
+      case 'kitchen_u_ne': {
+        const hw = item.w / 2, hd = item.d / 2;
+        lBox(-hw, -hw + 0.60, -hd + 0.15, hd - 0.60, '#cbd5e1', 1);
+        lBox(hw - 0.60, hw, -hd + 0.95, hd - 0.60, '#cbd5e1', 1);
+        lBox(-hw + 0.90, hw, hd - 0.60, hd, '#cbd5e1', 1);
+        lBox(-hw + 0.04, -hw + 0.56, -hd + 0.18, hd - 0.63, '#e2e8f0', 0);
+        lBox(hw - 0.56, hw - 0.04, -hd + 0.98, hd - 0.63, '#e2e8f0', 0);
+        lBox(-hw + 0.93, hw - 0.04, hd - 0.56, hd - 0.04, '#e2e8f0', 0);
+        const hobX = -hw + 0.30, hobY = -0.175;
+        lBox(hobX - 0.23, hobX + 0.23, hobY - 0.22, hobY + 0.22, '#334155', 2);
+        [-0.11, 0.11].forEach((dx) => [-0.10, 0.10].forEach((dy) => {
+          el('circle', { cx: dx * sX * S + hobX * sX * S, cy: -(hobY + dy) * S, r: 0.065 * S, fill: '#111827', stroke: '#94a3b8', 'stroke-width': 0.7 }, g);
+        }));
+        const sinkX = hw - 0.30, sinkY = 0.075;
+        lBox(sinkX - 0.22, sinkX + 0.22, sinkY - 0.19, sinkY + 0.19, '#64748b', 5);
+        lBox(sinkX - 0.17, sinkX + 0.17, sinkY - 0.14, sinkY + 0.14, '#cbd5e1', 5);
+        el('circle', { cx: sinkX * sX * S, cy: -sinkY * S, r: 0.045 * S, fill: '#0f766e', stroke: strokeCol, 'stroke-width': 0.6 }, g);
+        const chopX = -0.075, chopY = hd - 0.30;
+        lBox(chopX - 0.47, chopX + 0.43, chopY - 0.22, chopY + 0.22, '#b88656', 3);
+        [[-0.27, -0.08, '#16a34a'], [-0.09, 0.02, '#dc2626'], [0.12, 0.08, '#eab308']].forEach(([x, y, fill]) => {
+          el('circle', { cx: x * sX * S, cy: -(chopY + y) * S, r: 0.045 * S, fill }, g);
+        });
+        break;
+      }
       case 'kitchen_u': {
         const hw = item.w / 2, hd = item.d / 2;
         // West run (Sink under W7), South run (Hob), North run (Prep with NW D8 gap & NE fridge clearance)
@@ -500,12 +527,19 @@ function renderFloorPlanSVG() {
 
   layoutState.furniture.forEach(drawItem2D);
 
-  // Kitchen work triangle uses standing/access points in the West Kitchen
-  const kitchenTriangle = [
-    { id: 'fridge', hx: -0.90, hy: 11.88, label: 'ഫ്രിഡ്ജ്' },
-    { id: 'hob', hx: -2.00, hy: 9.85, label: 'ഹോബ്' },
-    { id: 'sink', hx: -2.55, hy: 10.82, label: 'സിങ്ക്' },
-  ];
+  // Kitchen work triangle uses standing/access points matching Plan 1 (West) or Plan 2 (NE)
+  const isPlan2 = currentPlanId === 'plan2';
+  const kitchenTriangle = isPlan2
+    ? [
+      { id: 'fridge', hx: 1.70, hy: 12.10, label: 'ഫ്രിഡ്ജ്' },
+      { id: 'hob', hx: 0.90, hy: 12.60, label: 'ഹോബ്' },
+      { id: 'sink', hx: 2.85, hy: 12.85, label: 'സിങ്ക്' },
+    ]
+    : [
+      { id: 'fridge', hx: -0.90, hy: 11.88, label: 'ഫ്രിഡ്ജ്' },
+      { id: 'hob', hx: -2.00, hy: 9.85, label: 'ഹോബ്' },
+      { id: 'sink', hx: -2.55, hy: 10.82, label: 'സിങ്ക്' },
+    ];
   el('polyline', {
     points: [...kitchenTriangle, kitchenTriangle[0]].map((p) => `${tx(p.hx)},${ty(p.hy)}`).join(' '),
     fill: 'none', stroke: '#15803d', 'stroke-width': 1.5, 'stroke-dasharray': '5,4', opacity: 0.82,
@@ -515,11 +549,18 @@ function renderFloorPlanSVG() {
     el('circle', { cx: px, cy: py, r: 4, fill: '#16a34a', stroke: '#ffffff', 'stroke-width': 1.2 }, svg);
     textEl(p.label, { x: px + 8, y: py - 6, 'font-size': 8, 'font-weight': 800, fill: '#166534' }, svg);
   });
-  [
-    { from: 0, to: 1, x: -1.45, y: 10.86 },
-    { from: 1, to: 2, x: -2.28, y: 10.33 },
-    { from: 2, to: 0, x: -1.72, y: 11.35 },
-  ].forEach((edge) => {
+  (isPlan2
+    ? [
+      { from: 0, to: 1, x: 1.30, y: 12.35 },
+      { from: 1, to: 2, x: 1.875, y: 12.725 },
+      { from: 2, to: 0, x: 2.275, y: 12.475 },
+    ]
+    : [
+      { from: 0, to: 1, x: -1.45, y: 10.86 },
+      { from: 1, to: 2, x: -2.28, y: 10.33 },
+      { from: 2, to: 0, x: -1.72, y: 11.35 },
+    ]
+  ).forEach((edge) => {
     const a = kitchenTriangle[edge.from], b = kitchenTriangle[edge.to];
     const distance = Math.hypot(a.hx - b.hx, a.hy - b.hy);
     textEl(fmtLenShort(distance), { x: tx(edge.x), y: ty(edge.y), 'font-size': 7, 'font-weight': 700, fill: '#166534' }, svg);
@@ -527,7 +568,7 @@ function renderFloorPlanSVG() {
 
   // ==================== WALLS WITH OPENING CUTOUTS ====================
   const wallG = el('g', { fill: '#1e293b' }, svg);
-  WALLS.forEach((sourceWall) => {
+  activePlan.walls.forEach((sourceWall) => {
     const wall = movedWall(sourceWall);
     if (wall.curtain) {
       const y = ty((wall.y0 + wall.y1) / 2);
@@ -541,8 +582,8 @@ function renderFloorPlanSVG() {
     }
     const isH = (wall.x1 - wall.x0) >= (wall.y1 - wall.y0);
     const openings = [];
-    DOORS.map(movedDoor).filter((d) => d.wallId === wall.id).forEach((d) => openings.push({ s: isH ? d.x0 : d.y0, e: isH ? d.x1 : d.y1 }));
-    WINDOWS.map(movedWindow).filter((w) => w.wallId === wall.id).forEach((w) => openings.push({ s: isH ? w.x0 : w.y0, e: isH ? w.x1 : w.y1 }));
+    activePlan.doors.map(movedDoor).filter((d) => d.wallId === wall.id).forEach((d) => openings.push({ s: isH ? d.x0 : d.y0, e: isH ? d.x1 : d.y1 }));
+    activePlan.windows.map(movedWindow).filter((w) => w.wallId === wall.id).forEach((w) => openings.push({ s: isH ? w.x0 : w.y0, e: isH ? w.x1 : w.y1 }));
     openings.sort((a, b) => a.s - b.s);
 
     let cursor = isH ? wall.x0 : wall.y0;
@@ -561,7 +602,7 @@ function renderFloorPlanSVG() {
 
   // ==================== WINDOWS (TRIPLE LINE + TAG) ====================
   const winG = el('g', {}, svg);
-  WINDOWS.map(movedWindow).forEach((w) => {
+  activePlan.windows.map(movedWindow).forEach((w) => {
     const r = w.orientation === 'H'
       ? rectFromHouse(w.x0, w.x1, w.y - 0.08, w.y + 0.08)
       : rectFromHouse(w.x - 0.08, w.x + 0.08, w.y0, w.y1);
@@ -578,7 +619,7 @@ function renderFloorPlanSVG() {
 
   // ==================== DOORS (SWING ARC + TAG) ====================
   const doorG = el('g', {}, svg);
-  DOORS.map(movedDoor).forEach((d) => {
+  activePlan.doors.map(movedDoor).forEach((d) => {
     if (d.openArch) {
       if (d.orientation === 'H') {
         const x0 = tx(d.x0), x1 = tx(d.x1), y0 = ty(d.y);
@@ -727,7 +768,7 @@ function renderFloorPlanSVG() {
     const bd = archDelta('commonBath');
     const br = rectFromHouse(2.25 + bd.x, 3.45 + bd.x, 4.68 + bd.y, 6.15 + bd.y);
     el('rect', { x: br.x, y: br.y, width: br.w, height: br.h, fill: 'transparent', 'pointer-events': 'all', 'data-arch-id': 'commonBath', style: 'cursor:move' }, svg);
-    [...DOORS.map(movedDoor), ...WINDOWS.map(movedWindow)].forEach((opening) => {
+    [...activePlan.doors.map(movedDoor), ...activePlan.windows.map(movedWindow)].forEach((opening) => {
       const hit = openingHitBounds(opening);
       el('rect', { x: hit.x, y: hit.y, width: hit.w, height: hit.h, fill: '#f59e0b', 'fill-opacity': 0.025, stroke: '#d97706', 'stroke-opacity': 0.35, 'stroke-width': 0.7, 'stroke-dasharray': '3,2', 'pointer-events': 'all', 'data-opening-id': opening.id, style: 'cursor:move' }, svg);
     });
@@ -738,7 +779,7 @@ function renderSitePlanSVG() {
   const host = document.getElementById('siteplan-host');
   host.innerHTML = '';
 
-  const stats = computeAreaStats();
+  const stats = computeAreaStats(currentPlanId);
   // Scale: 1 m = 24 px
   const K = 24;
   const vbX = -210, vbY = -660, vbW = 420, vbH = 735;
@@ -885,7 +926,7 @@ function renderSitePlanSVG() {
 }
 
 function renderTables() {
-  const stats = computeAreaStats();
+  const stats = computeAreaStats(currentPlanId);
 
   // KPI strip
   document.getElementById('kpi-plot').textContent = `${PLOT.areaCents} Cents`;
@@ -955,18 +996,18 @@ function renderTables() {
   // Door & Window Schedule
   const dwBody = document.getElementById('dw-tbody');
   dwBody.innerHTML = '';
-  DOORS.forEach((d) => {
+  activePlan.doors.forEach((d) => {
     const w = d.orientation === 'H' ? d.x1 - d.x0 : d.y1 - d.y0;
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><strong>${d.id}</strong></td>
-      <td>${d.doubleDoor ? 'Double Teak Main Door' : 'Flush Panel Door'}</td>
+      <td>${d.doubleDoor ? 'Double Teak Main Door' : d.openArch ? 'Framed Open Archway' : 'Flush Panel Door'}</td>
       <td>${w.toFixed(2)} m × ${d.height.toFixed(2)} m</td>
       <td>${fmtFeetInches(w)} × ${fmtFeetInches(d.height)}</td>
     `;
     dwBody.appendChild(tr);
   });
-  WINDOWS.forEach((w) => {
+  activePlan.windows.forEach((w) => {
     const wid = w.orientation === 'H' ? w.x1 - w.x0 : w.y1 - w.y0;
     const tr = document.createElement('tr');
     tr.innerHTML = `
@@ -1014,7 +1055,7 @@ function attach2DDragHandlers() {
       const openingTarget = e.target.closest?.('[data-opening-id]');
       if (openingTarget) {
         dragOpeningId = openingTarget.getAttribute('data-opening-id');
-        const opening = [...DOORS, ...WINDOWS].find((item) => item.id === dragOpeningId);
+        const opening = [...activePlan.doors, ...activePlan.windows].find((item) => item.id === dragOpeningId);
         if (!opening) { dragOpeningId = null; return; }
         openingStartOffset = layoutState.openings?.[dragOpeningId]?.offsetM || 0;
         startPt = svgClientToCoords(floorSvg, e.clientX, e.clientY);
@@ -1086,7 +1127,7 @@ function attach2DDragHandlers() {
         return;
       }
       if (dragOpeningId) {
-        const opening = [...DOORS, ...WINDOWS].find((item) => item.id === dragOpeningId);
+        const opening = [...activePlan.doors, ...activePlan.windows].find((item) => item.id === dragOpeningId);
         const movement = opening?.orientation === 'H' ? dxM : dyM;
         setOpeningOffset(dragOpeningId, openingStartOffset + movement);
         const bounds = openingHitBounds(currentOpening(opening));
@@ -1103,7 +1144,7 @@ function attach2DDragHandlers() {
 
     floorSvg.addEventListener('pointerup', (e) => {
       if (dragOpeningId) {
-        saveLayoutState(layoutState);
+        saveLayoutState(layoutState, currentPlanId);
         openingPreview?.remove();
         openingPreview = null;
         dragOpeningId = null;
@@ -1113,7 +1154,7 @@ function attach2DDragHandlers() {
         return;
       }
       if (dragArchitecture) {
-        saveLayoutState(layoutState);
+        saveLayoutState(layoutState, currentPlanId);
         architecturePreview?.remove();
         architecturePreview = null;
         dragArchitecture = null;
@@ -1123,7 +1164,7 @@ function attach2DDragHandlers() {
         return;
       }
       if (dragItem) {
-        saveLayoutState(layoutState);
+        saveLayoutState(layoutState, currentPlanId);
         dragItem = null;
         renderFloorPlanSVG();
         attach2DDragHandlers();
@@ -1163,19 +1204,57 @@ function attach2DDragHandlers() {
     siteSvg.addEventListener('pointerup', () => {
       if (draggingSite) {
         draggingSite = false;
-        saveLayoutState(layoutState);
+        saveLayoutState(layoutState, currentPlanId);
       }
     });
   }
 }
 
+function syncPlanChrome2D() {
+  document.querySelectorAll('.plan-pill[data-plan]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.plan === currentPlanId);
+  });
+  const badge = document.getElementById('plan-badge-2d');
+  if (badge) badge.textContent = activePlan.title;
+  const sub = document.getElementById('plan-subtitle-2d');
+  if (sub) sub.textContent = `${activePlan.badge} • 5.735 Cents Plot`;
+  document.querySelectorAll('a[href^="index.html"]').forEach((link) => {
+    link.setAttribute('href', `index.html?plan=${currentPlanId}`);
+  });
+  const notesEl = document.getElementById('plan-notes-2d');
+  if (notesEl) {
+    notesEl.innerHTML = currentPlanId === 'plan2'
+      ? `<strong>Architectural Notes (Plan 2):</strong>
+      (1) This <strong>3-bedroom plan keeps all 3 bedrooms equal in size (3.60 × 3.37 m / 130.6 sq.ft) and all 3 attached bathrooms identical (1.75 × 1.80 m / 33.9 sq.ft)</strong>, plus the sunken under-stair guest WC and laundry/storage room. Roughly <strong>52% of the 5.735-cent site</strong> stays open.
+      (2) The compact <strong>rear-start stair</strong> begins halfway at y = 6.05 m, climbs 4 steps north, turns right across rectangular landing steps, and rises south directly over the <strong>sunken under-stair common WC (−0.32 m)</strong>. The living room includes the built-in timber library partition, east-wall seating, and SE desktop desk.
+      (3) North-wing layout: <strong>Bedroom 3 (3.60 × 3.37 m)</strong> sits in the west private wing (Bed 1 → Baths 1 &amp; 2 → Bed 2 → Bed 3 → Bath 3 &amp; Laundry), while Dining opens via a ceiling curtain into the <strong>North-East U-shaped Open Kitchen (3.15 × 3.05 m / 103.4 sq.ft)</strong> connected openly to Laundry/Store and D6 rear yard door.`
+      : `<strong>Architectural Notes (Plan 1):</strong>
+      (1) This <strong>3-bedroom plan features a spacious West Kitchen (3.60 × 3.37 m / 130.6 sq.ft) and quiet North-East Bedroom 3 (3.15 × 3.05 m / 103.4 sq.ft)</strong>, plus 3 attached bathrooms (33.9 sq.ft each), sunken under-stair guest WC, and laundry/storage room. Roughly <strong>52% of the 5.735-cent site</strong> stays open.
+      (2) The compact <strong>rear-start stair</strong> begins halfway at y = 6.05 m, climbs 4 steps north, turns right across rectangular landing steps, and rises south directly over the <strong>sunken under-stair common WC (−0.32 m)</strong>. The living room includes the built-in timber library partition, east-wall seating, and SE desktop desk.
+      (3) North-wing layout: Dining connects openly west via <strong>D_KITCH</strong> to the <strong>West Kitchen</strong> (opening north via D8 to Laundry/Store &amp; D6 rear door) and connects north via <strong>D5</strong> to <strong>Bedroom 3</strong>, which enters <strong>Ensuite Bath 3</strong> west via D4.`;
+  }
+}
+
 function renderAll() {
+  syncPlanChrome2D();
   renderFloorPlanSVG();
   renderSitePlanSVG();
   renderTables();
   updateSel2DLabel();
   attach2DDragHandlers();
 }
+
+document.querySelectorAll('.plan-pill[data-plan]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const nextPlanId = btn.dataset.plan;
+    if (!nextPlanId || nextPlanId === currentPlanId) return;
+    currentPlanId = setActivePlanId(nextPlanId);
+    activePlan = getPlanSpec(currentPlanId);
+    layoutState = loadLayoutState(currentPlanId);
+    state.selectedFurnitureId = null;
+    renderAll();
+  });
+});
 
 const btnShare2D = document.getElementById('btn-share-2d');
 if (btnShare2D) {
@@ -1214,7 +1293,7 @@ document.getElementById('btn-2d-rot').addEventListener('click', () => {
   const item = layoutState.furniture.find((f) => f.id === state.selectedFurnitureId);
   if (!item) return;
   item.rotDeg = ((item.rotDeg || 0) + 90) % 360;
-  saveLayoutState(layoutState);
+  saveLayoutState(layoutState, currentPlanId);
   renderAll();
 });
 
@@ -1222,12 +1301,12 @@ document.getElementById('btn-2d-del').addEventListener('click', () => {
   if (!state.selectedFurnitureId) return;
   layoutState.furniture = layoutState.furniture.filter((f) => f.id !== state.selectedFurnitureId);
   state.selectedFurnitureId = null;
-  saveLayoutState(layoutState);
+  saveLayoutState(layoutState, currentPlanId);
   renderAll();
 });
 
 document.getElementById('btn-2d-reset').addEventListener('click', () => {
-  layoutState = resetLayoutState();
+  layoutState = resetLayoutState(currentPlanId);
   state.selectedFurnitureId = null;
   renderAll();
 });
@@ -1256,7 +1335,7 @@ document.getElementById('btn-download-svg').addEventListener('click', () => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'dream-home-2d-floor-plan.svg';
+  a.download = `dream-home-${currentPlanId}-2d-floor-plan.svg`;
   a.click();
   URL.revokeObjectURL(url);
 });

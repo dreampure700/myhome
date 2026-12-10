@@ -417,8 +417,9 @@ export const WINDOWS = [
   { id: 'W16', label: 'W16 (Under-Stair WC High Window)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 5.05, y1: 5.65, sill: 1.32, height: 0.48 },
 ];
 
-export function computeAreaStats() {
-  const roomStats = ROOMS.map((r) => {
+export function computeAreaStats(planId = 'plan1') {
+  const plan = getPlanSpec(planId);
+  const roomStats = plan.rooms.map((r) => {
     const w = +(r.x1 - r.x0).toFixed(2);
     const l = +(r.y1 - r.y0).toFixed(2);
     const areaSqM = +(r.areaOverrideSqM !== undefined ? r.areaOverrideSqM : w * l).toFixed(2);
@@ -581,7 +582,8 @@ export const FURNITURE_CATALOG = [
   { type: 'kitchen_bar', name: 'പ്രാതൽ കൗണ്ടറും ഇരിപ്പിടങ്ങളും', w: 1.32, d: 0.58 },
   { type: 'dining_set_6', name: 'Compact Extendable Dining Table (6 Seats)', w: 0.90, d: 1.70 },
   { type: 'fridge', name: 'ഇരട്ടവാതിൽ ഫ്രിഡ്ജ്', w: 0.72, d: 0.74 },
-  { type: 'kitchen_u', name: 'U-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ', w: 3.15, d: 3.05 },
+  { type: 'kitchen_u', name: 'U-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ (West)', w: 3.55, d: 3.32 },
+  { type: 'kitchen_u_ne', name: 'U-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ (NE)', w: 3.15, d: 3.05 },
   { type: 'kitchen_l', name: 'L-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ', w: 1.92, d: 2.66 },
   { type: 'laundry_set', name: 'Washing Machine + Rack', w: 1.44, d: 0.68 },
   { type: 'plant', name: 'Potted Plant', w: 0.48, d: 0.48 },
@@ -589,9 +591,156 @@ export const FURNITURE_CATALOG = [
   { type: 'desktop_desk', name: 'Desktop Computer Workstation', w: 0.80, d: 0.52 },
 ];
 
-export function loadLayoutState() {
+// ==================== PLAN 2: EQUAL 130.6 SQ.FT BEDROOMS + NORTH-EAST OPEN KITCHEN ====================
+const ROOMS_PLAN2_OVERRIDES = {
+  dining: {
+    x0: 0.30,
+    x1: 3.45,
+    y0: 8.05,
+    y1: 11.25,
+    notes: 'Bright dining zone with extendable six-seat table and wide east window W2; open to the NE Kitchen with a full-width ceiling curtain track.',
+  },
+  kitchen: {
+    x0: 0.30,
+    x1: 3.45,
+    y0: 11.25,
+    y1: 14.30,
+    notes: 'North-east U-shaped Open Kitchen (3.15 × 3.05 m): left counter hob, right window sink under W3/W4, fridge by entry, and open NW passage to Laundry & Store.',
+  },
+  kids_room: {
+    x0: -3.45,
+    x1: 0.15,
+    y0: 9.0334,
+    y1: 12.40,
+    notes: 'Bedroom 3 in the west private wing (3.60 × 3.37 m, matching Bedrooms 1 and 2 in size); directly followed by Bath 3 and Laundry/Storage.',
+  },
+  bath_3: {
+    x0: -3.45,
+    x1: -1.70,
+    y0: 12.50,
+    y1: 14.30,
+    notes: 'Ensuite Bath 3 (1.75 × 1.80 m) at the NW corner, matching Baths 1 and 2, with rear window W8 and west ventilator V2.',
+  },
+  laundry_storage: {
+    x0: -1.60,
+    x1: 0.15,
+    y0: 12.50,
+    y1: 14.30,
+    notes: 'Laundry & Storage beside Bath 3; opens directly into the NE Kitchen and exits to the rear yard via D6.',
+  },
+};
+
+export const ROOMS_PLAN2 = ROOMS.map((r) => (ROOMS_PLAN2_OVERRIDES[r.id] ? { ...r, ...ROOMS_PLAN2_OVERRIDES[r.id] } : r));
+
+export const WALLS_PLAN2 = WALLS
+  .filter((w) => w.id !== 'part_din_bed3')
+  .map((w) => (w.id === 'spine_south' ? { ...w, y1: 12.40 } : w))
+  .concat([{ id: 'curtain_dining_kitchen', x0: 0.30, y0: 11.20, x1: 3.45, y1: 11.30, exterior: false, height: 2.55, curtain: true }]);
+
+const DOORS_PLAN2_REPLACE = {
+  D4: { id: 'D4', label: 'D4 (Bath 3)', wallId: 'part_bed3_service', orientation: 'H', x0: -3.10, x1: -2.35, y: 12.45, thickness: 0.10, height: 2.05, swingDir: '+y', hingeEnd: 'start' },
+  D5: { id: 'D5', label: 'D5 (Bedroom 3)', wallId: 'spine_south', orientation: 'V', x: 0.225, y0: 9.25, y1: 10.13, thickness: 0.15, height: 2.10, swingDir: '-x', hingeEnd: 'start' },
+  D6: { id: 'D6', label: 'D6 (Laundry to Rear Yard)', wallId: 'ext_north', orientation: 'H', x0: -1.50, x1: -0.60, y: 14.40, thickness: 0.20, height: 2.10, swingDir: '+y', hingeEnd: 'start' },
+};
+
+export const DOORS_PLAN2 = DOORS
+  .filter((d) => !['D_KITCH', 'D8'].includes(d.id))
+  .map((d) => DOORS_PLAN2_REPLACE[d.id] || d);
+
+const WINDOWS_PLAN2_REPLACE = {
+  W3: { id: 'W3', label: 'W3 (അടുക്കള ജാലകം)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 12.25, y1: 13.65, sill: 1.05, height: 1.15 },
+  W4: { id: 'W4', label: 'W4 (അടുക്കള ജനൽ)', wallId: 'ext_north', orientation: 'H', x0: 1.85, x1: 3.05, y: 14.40, sill: 1.05, height: 1.15 },
+  W7: { id: 'W7', label: 'W7 (Bedroom 3)', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 9.85, y1: 11.45, sill: 0.85, height: 1.35 },
+  W8: { id: 'W8', label: 'W8 (Bath 3)', wallId: 'ext_north', orientation: 'H', x0: -3.20, x1: -1.90, y: 14.40, sill: 1.35, height: 0.85 },
+  V2: { id: 'V2', label: 'V2 (Bath 3 Vent)', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 13.3167, y1: 13.9167, sill: 1.75, height: 0.48 },
+};
+
+export const WINDOWS_PLAN2 = WINDOWS
+  .map((w) => WINDOWS_PLAN2_REPLACE[w.id] || w)
+  .concat([
+    { id: 'W11', label: 'W11 (അടുക്കള ജനൽ)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 11.15, y1: 12.20, sill: 0.90, height: 1.35 },
+    { id: 'W13', label: 'W13 (High Vent)', wallId: 'spine_south', orientation: 'V', x: 0.225, y0: 10.22, y1: 11.02, sill: 2.12, height: 0.58 },
+    { id: 'W15', label: 'W15 (Laundry)', wallId: 'ext_north', orientation: 'H', x0: -0.35, x1: 0.10, y: 14.40, sill: 1.05, height: 1.15 },
+  ]);
+
+const FURNITURE_PLAN2_REPLACE = {
+  f_kitchen_l: { id: 'f_kitchen_l', type: 'kitchen_u_ne', name: 'U-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ', hx: 1.875, hy: 12.775, w: 3.15, d: 3.05, rotDeg: 0 },
+  f_fridge: { id: 'f_fridge', type: 'fridge', name: 'അടുക്കള ഫ്രിഡ്ജ്', hx: 1.70, hy: 11.70, w: 0.72, d: 0.74, rotDeg: 0 },
+  f_kids_bunk1: { id: 'f_kids_bunk1', type: 'queen_bed', name: 'Bedroom 3 Queen Bed (75"×60")', hx: -2.40, hy: 10.92, w: 2.05, d: 1.62, rotDeg: 0, colorKey: 'kidsBlanket1' },
+  f_kids_desk1: { id: 'f_kids_desk1', type: 'desk', name: 'Bedroom 3 Study Desk 1', hx: -0.20, hy: 11.80, w: 0.60, d: 0.84, rotDeg: 0 },
+  f_kids_ward1: { id: 'f_kids_ward1', type: 'wardrobe', name: 'Bedroom 3 Wardrobe', hx: -2.80, hy: 9.50, w: 1.05, d: 0.60, rotDeg: 180 },
+  f_bath3_wc: { id: 'f_bath3_wc', type: 'wc', name: 'Bath 3 WC', hx: -3.04, hy: 13.40, w: 0.76, d: 0.58, rotDeg: 0 },
+  f_bath3_sink: { id: 'f_bath3_sink', type: 'sink', name: 'Bath 3 Vanity Sink', hx: -2.04, hy: 13.40, w: 0.54, d: 0.60, rotDeg: 0 },
+  f_laundry_set: { id: 'f_laundry_set', type: 'laundry_set', name: 'Washer & Tall Storage (Kitchen Access)', hx: -0.72, hy: 12.90, w: 1.44, d: 0.68, rotDeg: 0 },
+};
+
+export const DEFAULT_FURNITURE_PLAN2 = DEFAULT_FURNITURE
+  .map((it) => FURNITURE_PLAN2_REPLACE[it.id] || { ...it })
+  .concat([{ id: 'f_kids_desk2', type: 'desk', name: 'Bedroom 3 Study Desk 2', hx: -0.20, hy: 10.75, w: 0.60, d: 0.84, rotDeg: 0 }]);
+
+export const ACTIVE_PLAN_STORAGE_KEY = 'homeplan_active_plan';
+
+export const PLANS = {
+  plan1: {
+    id: 'plan1',
+    title: 'Plan 1',
+    badge: 'Plan 1 • West Kitchen (130.6 sf) + NE Bed 3 (103.4 sf)',
+    storageKey: 'homeplan_edits_v8_plan1',
+    rooms: ROOMS,
+    walls: WALLS,
+    doors: DOORS,
+    windows: WINDOWS,
+    defaultFurniture: DEFAULT_FURNITURE,
+  },
+  plan2: {
+    id: 'plan2',
+    title: 'Plan 2',
+    badge: 'Plan 2 • Equal Bedrooms (130.6 sf) + NE Kitchen (103.4 sf)',
+    storageKey: 'homeplan_edits_v8_plan2',
+    rooms: ROOMS_PLAN2,
+    walls: WALLS_PLAN2,
+    doors: DOORS_PLAN2,
+    windows: WINDOWS_PLAN2,
+    defaultFurniture: DEFAULT_FURNITURE_PLAN2,
+  },
+};
+
+export function getPlanSpec(planId = 'plan1') {
+  return PLANS[planId] || PLANS.plan1;
+}
+
+export function getActivePlanId() {
   try {
-    const raw = localStorage.getItem(LAYOUT_STORAGE_KEY);
+    const param = new URLSearchParams(window.location.search).get('plan');
+    if (param && PLANS[param]) {
+      localStorage.setItem(ACTIVE_PLAN_STORAGE_KEY, param);
+      return param;
+    }
+    const saved = localStorage.getItem(ACTIVE_PLAN_STORAGE_KEY);
+    if (saved && PLANS[saved]) return saved;
+  } catch (e) {}
+  return 'plan1';
+}
+
+export function setActivePlanId(planId) {
+  const id = PLANS[planId] ? planId : 'plan1';
+  try {
+    localStorage.setItem(ACTIVE_PLAN_STORAGE_KEY, id);
+    const url = new URL(window.location.href);
+    url.searchParams.set('plan', id);
+    window.history.replaceState({}, '', url.toString());
+  } catch (e) {}
+  return id;
+}
+
+export function loadLayoutState(planId = 'plan1') {
+  const plan = getPlanSpec(planId);
+  const defaults = plan.defaultFurniture;
+  try {
+    let raw = localStorage.getItem(plan.storageKey);
+    if (!raw && plan.id === 'plan1') {
+      raw = localStorage.getItem(LAYOUT_STORAGE_KEY);
+    }
     if (raw) {
       const parsed = JSON.parse(raw);
       const savedVersion = Number.isFinite(parsed?.layoutVersion) ? parsed.layoutVersion : 0;
@@ -603,7 +752,7 @@ export function loadLayoutState() {
       const commonBathRedesigned = savedVersion < 12;
       const commonBathRepositioned = savedVersion < 14;
       const kitchenReconfigured = savedVersion < 15;
-      const rearWingSwapped = savedVersion < 16;
+      const rearWingSwapped = plan.id === 'plan1' && savedVersion < 16;
       const hasSavedFurniture = Array.isArray(parsed?.furniture);
       const migratedBathHx = architectureShiftX ? oldBathHx - 0.125 : oldBathHx;
       const commonBathHx = commonBathRepositioned ? DEFAULT_ARCHITECTURE.commonBath.hx
@@ -627,18 +776,18 @@ export function loadLayoutState() {
       }
       const savedFurniture = hasSavedFurniture
         ? migrateSavedFurniture(parsed.furniture, savedVersion)
-        : DEFAULT_FURNITURE.map((it) => ({ ...it }));
+        : defaults.map((it) => ({ ...it }));
       const rearResetIds = ['f_kitchen_l', 'f_fridge', 'f_kids_bunk1', 'f_kids_desk1', 'f_kids_ward1', 'f_bath3_wc', 'f_bath3_sink', 'f_laundry_set'];
       const furniture = savedFurniture.filter((item) => item.id !== 'f_cbath_sink' && !(rearWingSwapped && item.id === 'f_kids_desk2')).map((item) => {
         let moved = architectureShiftX && item.id === 'f_cbath_wc'
           ? { ...item, hx: +(item.hx - 0.125).toFixed(2) }
           : { ...item };
         if (commonBathRepositioned && hasSavedFurniture && ['f_cbath_wc', 'f_cbath_tap', 'f_sectional', 'f_single_seat', 'f_coffee_tbl', 'f_library', 'f_desktop', 'f_living_rug'].includes(item.id)) {
-          const fixture = DEFAULT_FURNITURE.find((candidate) => candidate.id === item.id);
+          const fixture = defaults.find((candidate) => candidate.id === item.id);
           if (fixture) moved = { ...fixture };
         }
         if ((kitchenReconfigured || rearWingSwapped) && hasSavedFurniture && rearResetIds.includes(item.id)) {
-          const fixture = DEFAULT_FURNITURE.find((candidate) => candidate.id === item.id);
+          const fixture = defaults.find((candidate) => candidate.id === item.id);
           if (fixture) moved = { ...fixture };
         }
         if (serviceRearranged) {
@@ -652,14 +801,14 @@ export function loadLayoutState() {
       if (commonBathRepositioned) {
         ['f_cbath_wc', 'f_cbath_tap', 'f_sectional', 'f_single_seat', 'f_coffee_tbl', 'f_library', 'f_desktop', 'f_living_rug'].forEach((id) => {
           if (furniture.some((item) => item.id === id)) return;
-          const fixture = DEFAULT_FURNITURE.find((item) => item.id === id);
+          const fixture = defaults.find((item) => item.id === id);
           if (fixture) furniture.push({ ...fixture });
         });
       }
       if (kitchenReconfigured || rearWingSwapped) {
         rearResetIds.forEach((id) => {
           if (furniture.some((item) => item.id === id)) return;
-          const fixture = DEFAULT_FURNITURE.find((item) => item.id === id);
+          const fixture = defaults.find((item) => item.id === id);
           if (fixture) furniture.push({ ...fixture });
         });
       }
@@ -693,28 +842,31 @@ export function loadLayoutState() {
     housePlacement: { ...DEFAULT_HOUSE_PLACEMENT },
     architecture: structuredClone(DEFAULT_ARCHITECTURE),
     openings: {},
-    furniture: DEFAULT_FURNITURE.map((it) => ({ ...it })),
+    furniture: defaults.map((it) => ({ ...it })),
   };
 }
 
-export function saveLayoutState(layout) {
+export function saveLayoutState(layout, planId = 'plan1') {
+  const plan = getPlanSpec(planId);
   try {
     layout.layoutVersion = LAYOUT_SCHEMA_VERSION;
-    localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layout));
+    localStorage.setItem(plan.storageKey, JSON.stringify(layout));
   } catch (e) {
     // Ignore storage errors
   }
 }
 
-export function resetLayoutState() {
+export function resetLayoutState(planId = 'plan1') {
+  const plan = getPlanSpec(planId);
   try {
-    localStorage.removeItem(LAYOUT_STORAGE_KEY);
+    localStorage.removeItem(plan.storageKey);
+    if (plan.id === 'plan1') localStorage.removeItem(LAYOUT_STORAGE_KEY);
   } catch (e) {}
   return {
     layoutVersion: LAYOUT_SCHEMA_VERSION,
     housePlacement: { ...DEFAULT_HOUSE_PLACEMENT },
     architecture: structuredClone(DEFAULT_ARCHITECTURE),
     openings: {},
-    furniture: DEFAULT_FURNITURE.map((it) => ({ ...it })),
+    furniture: plan.defaultFurniture.map((it) => ({ ...it })),
   };
 }

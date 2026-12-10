@@ -21,11 +21,15 @@
   <header class="hud-top">
     <div class="hud-brand">
       <div>
-        <div class="brand-title">Dream Home — Interactive 3D Plan</div>
+        <div class="brand-title">Dream Home — Interactive 3D Plan <span class="plan-badge-tag" id="plan-badge-3d">Plan 1</span></div>
         <div class="brand-sub" id="plot-dimensions">5.735-cent trapezoidal plot</div>
       </div>
     </div>
     <div class="hud-actions">
+      <div class="plan-switcher" role="group" aria-label="Select Design Plan">
+        <button class="plan-pill active" data-plan="plan1" type="button">Plan 1</button>
+        <button class="plan-pill" data-plan="plan2" type="button">Plan 2</button>
+      </div>
       <button class="nav-btn secondary hidden" id="btn-install-app" type="button">Install App</button>
       <button class="nav-btn secondary" id="btn-share" type="button">Share Link</button>
       <button class="nav-btn secondary" id="btn-edit-mode" type="button">Edit &amp; Move Items</button>

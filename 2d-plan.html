@@ -17,10 +17,14 @@
 <body class="page-2d">
   <header class="topbar-2d">
     <div class="topbar-left">
-      <h1>Page 2 — Complete 2D Architectural Plan &amp; Area Schedule</h1>
-      <p>5.735 Cents Plot (9.08 m Front South × 9.94 m Back North × 24.56 m Road Side West × 24.55 m East)</p>
+      <h1>Page 2 — Complete 2D Architectural Plan &amp; Area Schedule <span class="plan-badge-tag" id="plan-badge-2d">Plan 1</span></h1>
+      <p id="plan-subtitle-2d">5.735 Cents Plot (9.08 m Front South × 9.94 m Back North × 24.56 m Road Side West × 24.55 m East)</p>
     </div>
     <div class="topbar-controls">
+      <div class="plan-switcher" role="group" aria-label="Select Design Plan">
+        <button class="plan-pill active" data-plan="plan1" type="button">Plan 1</button>
+        <button class="plan-pill" data-plan="plan2" type="button">Plan 2</button>
+      </div>
       <button id="btn-install-2d" class="btn-2d hidden" type="button">Install App</button>
       <button id="btn-share-2d" class="btn-2d" type="button">Share Link</button>
       <button id="btn-edit-2d" class="btn-2d" type="button">Edit &amp; Move Items</button>
@@ -134,9 +138,9 @@
       </div>
     </section>
 
-    <div class="note-banner">
+    <div class="note-banner" id="plan-notes-2d">
       <strong>Architectural Notes:</strong>
-      (1) This <strong>3-bedroom plan has three equal-size bedrooms and three equal-size attached bathrooms</strong>, plus the separate concealed guest WC and laundry/storage room beside the kitchen zone. It fits within the 5.735-cent plot. The house keeps roughly <strong>52% of the site open</strong> for parking, planting, rainwater soakage and outdoor use; confirm required setbacks against the surveyed site and local rules.
+      (1) This <strong>3-bedroom plan has three bedrooms and three attached bathrooms</strong>, plus the sunken under-stair guest WC and laundry/storage room. It fits within the 5.735-cent plot while keeping roughly <strong>52% of the site open</strong>.
       (2) The compact <strong>rear-start stair</strong> begins halfway at the back line of the WC (y = 6.05 m), keeping the alcove beside the timber library open. It climbs 4 steps north, turns right across rectangular landing steps, and rises south directly above the <strong>sunken under-stair common WC (1.10 × 1.25 m, floor lowered −0.32 m)</strong> to the open terrace. Beside D7, the wooden living partition incorporates the built-in timber book library, while the 0.95 m west walkway keeps living and dining continuously connected.
       (3) North-wing layout: <strong>West side Kitchen (3.60 × 3.37 m)</strong> sits beside Dining with direct open access via D_KITCH and opens straight north via D8 into <strong>Laundry &amp; Storage (1.75 × 1.80 m)</strong> + rear yard door D6. <strong>North-East Bedroom 3 (3.15 × 3.05 m)</strong> enters directly from Dining via D5 and connects directly west via D4 to its <strong>Ensuite Bath 3 (1.75 × 1.80 m)</strong>.
       (4) Bedrooms 1 &amp; 2 sit along the west private wing (Bed 1 → Paired Baths 1 &amp; 2 → Bed 2). The kitchen uses an ergonomic U-shaped work triangle across Fridge, South Hob, and West Sink under W7. High-level transfer windows assist cross-ventilation while protecting privacy.
