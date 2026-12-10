@@ -1,4 +1,4 @@
-const CACHE_NAME = 'homeplan-pwa-v1';
+const CACHE_NAME = 'homeplan-pwa-v2';
 const PRECACHE_URLS = [
   '/',
   '/index.html',

@@ -52,7 +52,7 @@ export const ROOMS = [
     y1: 4.80,
     color: '#d9e8dc',
     floorType: 'tile_warm',
-    notes: 'Living layout combines a three-seater, one lounge chair, a desktop workstation, and a timber book library. The corner guest WC sits behind the entry screen, away from the front door sightline.',
+    notes: 'Open 14.49 m² living room & foyer with clear west passage to dining, east-wall seating under W1, SE desktop workstation, built-in timber library partition wall, and direct NE corner access to the under-stair guest WC.',
   },
   {
     id: 'staircase',
@@ -63,22 +63,23 @@ export const ROOMS = [
     x1: 3.45,
     y0: 4.80,
     y1: 8.05,
+    areaOverrideSqM: 8.86,
     color: '#ebe4d6',
     floorType: 'tile_warm',
-    notes: 'Compact U-shaped stair keeps two separate 1.00 m flights behind the screened living corner; its landing wraps beside the corner WC without taking dining floor area.',
+    notes: 'Compact reversed U-shaped stair: west flight (1.00 m) rises north from the living passage to the mid-landing, and east flight (1.10 m) climbs south above the under-stair guest WC to the open terrace.',
   },
   {
     id: 'common_bath',
-    name: 'Common Indian WC',
-    shortName: 'Common WC',
+    name: 'Under-Stair Common Indian WC',
+    shortName: 'Under-Stair WC',
     wing: 'public',
     x0: 2.35,
     x1: 3.45,
-    y0: 3.55,
-    y1: 4.58,
+    y0: 4.80,
+    y1: 6.05,
     color: '#cfe9f0',
     floorType: 'tile_bath',
-    notes: 'Compact 1.10 × 1.03 m guest WC in the far living-room corner; Indian squat pan and one small tap only, no basin. The corner door is screened from the main entry; a high privacy window and roof exhaust provide ventilation.',
+    notes: 'Compact 1.10 × 1.25 m guest WC tucked completely beneath the upper east stair flight (2.24–2.96 m ceiling height). Accessed from the NE living corner via D7 with Indian squat pan, rear tap, and high privacy window W16.',
   },
   {
     id: 'dining',
@@ -95,8 +96,8 @@ export const ROOMS = [
   },
   {
     id: 'kitchen',
-    name: 'Open Kitchen',
-    shortName: 'Open Kitchen',
+    name: 'U-രൂപത്തിലുള്ള തുറന്ന അടുക്കള',
+    shortName: 'അടുക്കള',
     wing: 'public',
     x0: 0.30,
     x1: 3.45,
@@ -104,7 +105,7 @@ export const ROOMS = [
     y1: 14.30,
     color: '#f2e1d5',
     floorType: 'tile_slate',
-    notes: 'Full-size open L-shaped kitchen adjoining dining; a ceiling-mounted curtain can close the opening when needed.',
+    notes: 'U-രൂപത്തിലുള്ള തുറന്ന അടുക്കള: ഇടത് കൗണ്ടറിൽ ഹോബ്, വലത് കൗണ്ടറിൽ ജനലിനടിയിൽ സിങ്ക്, പ്രവേശനത്തോട് ചേർന്ന് ഫ്രിഡ്ജ്. വടക്കൻ കൗണ്ടറിൽ 1.65 മീ നീളമുള്ള പച്ചക്കറി മുറിക്കൽ/തയ്യാറാക്കൽ സ്ഥലം. ഫ്രിഡ്ജ്–ഹോബ് 1.14 മീ, ഹോബ്–സിങ്ക് 2.56 മീ, സിങ്ക്–ഫ്രിഡ്ജ് 2.18 മീ; നടുവിൽ 1.95 മീ പ്രവർത്തനവഴി. വടക്കുപടിഞ്ഞാറ് 0.90 മീ തുറപ്പ് ലാണ്ട്രി പ്രവേശനത്തിനായി ഒഴിവാക്കിയിരിക്കുന്നു. ഹോബിന് മുകളിൽ എക്സ്ഹോസ്റ്റ് ചിമ്മിനിയും ചൂട് താങ്ങുന്ന ബാക്ക്‌സ്‌പ്ലാഷും നൽകുക. ഡൈനിംഗിനോട് കർട്ടൻ ഉപയോഗിച്ച് അടയ്ക്കാം.',
   },
   {
     id: 'bedroom_1',
@@ -212,9 +213,9 @@ export const PORCH = {
 
 export const TERRACE_OPENING = {
   x0: 1.25,
-  x1: 3.35,
+  x1: 3.45,
   y0: 4.85,
-  y1: 7.10,
+  y1: 7.85,
 };
 
 // Wall segments in house-local coordinates (each rect: x0, y0, x1, y1, height?)
@@ -235,16 +236,16 @@ export const WALLS = [
   // Paired ensuite baths after Bedroom 1; Bath 3 and laundry after Bedroom 3
   { id: 'part_bath1_bath2', x0: -1.70, y0: 3.6667, x1: -1.60, y1: 5.4667, exterior: false },
   { id: 'part_bath3_laundry', x0: -1.70, y0: 12.50, x1: -1.60, y1: 14.30, exterior: false },
-  // Opaque entry screen and return create a dog-leg foyer with a clear west passage
-  { id: 'screen_liv_din', x0: 2.25, y0: 4.68, x1: 3.35, y1: 4.78, exterior: false, height: 2.55 },
-  { id: 'screen_return', x0: 1.25, y0: 4.68, x1: 1.35, y1: 4.87, exterior: false, height: 2.55 },
-  { id: 'screen_wc_return', x0: 2.15, y0: 4.68, x1: 2.25, y1: 4.87, exterior: false, height: 2.55 },
+  // Built-in timber library partition wall between living seating and stair flight 1, leaving a clear 0.95 m west passage
+  { id: 'screen_liv_din', x0: 1.25, y0: 4.68, x1: 2.35, y1: 4.78, exterior: false, height: 2.55 },
+  { id: 'screen_return', x0: 1.25, y0: 4.46, x1: 1.33, y1: 4.78, exterior: false, height: 2.55 },
+  { id: 'screen_wc_return', x0: 2.27, y0: 4.46, x1: 2.35, y1: 4.78, exterior: false, height: 2.55 },
   // Curtain track between dining and kitchen
   { id: 'curtain_dining_kitchen', x0: 0.30, y0: 11.20, x1: 3.45, y1: 11.30, exterior: false, height: 2.55, curtain: true },
-  // Corner common WC enclosure; the east exterior wall carries its high privacy window.
-  { id: 'cbath_west', x0: 2.25, y0: 3.55, x1: 2.35, y1: 4.58, exterior: false, height: 2.20 },
-  { id: 'cbath_south', x0: 2.35, y0: 3.45, x1: 3.45, y1: 3.55, exterior: false, height: 2.20 },
-  { id: 'cbath_north', x0: 2.35, y0: 4.58, x1: 3.45, y1: 4.68, exterior: false, height: 2.20 },
+  // Under-stair common WC enclosure beneath the upper east stair flight (y = 4.80..6.05)
+  { id: 'cbath_west', x0: 2.25, y0: 4.80, x1: 2.35, y1: 6.05, exterior: false, height: 2.20 },
+  { id: 'cbath_south', x0: 2.35, y0: 4.68, x1: 3.45, y1: 4.80, exterior: false, height: 2.55 },
+  { id: 'cbath_north', x0: 2.35, y0: 6.05, x1: 3.45, y1: 6.15, exterior: false, height: 2.05 },
 ];
 
 // Openings along X (horizontal walls, normal along Y) or along Y (vertical walls, normal along X)
@@ -356,27 +357,26 @@ export const DOORS = [
   },
   {
     id: 'D7',
-    label: 'D7 (Common WC from Living)',
+    label: 'D7 (Under-Stair Common WC)',
     wallId: 'cbath_south',
     orientation: 'H',
-    x0: 2.50,
-    x1: 3.15,
-    y: 3.50,
-    thickness: 0.08,
-    height: 1.98,
-    swingDir: '-y',
+    x0: 2.55,
+    x1: 3.20,
+    y: 4.74,
+    thickness: 0.12,
+    height: 2.00,
+    swingDir: '+y',
     hingeEnd: 'end',
   },
 ];
 
 export const WINDOWS = [
   { id: 'W1', label: 'W1', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 1.65, y1: 3.55, sill: 0.85, height: 1.35 },
-  { id: 'W9', label: 'W9', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 5.05, y1: 6.15, sill: 0.95, height: 1.45 },
-  { id: 'V3', label: 'V3', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 7.00, y1: 7.55, sill: 1.65, height: 0.45 },
+  { id: 'W9', label: 'W9 (Stair Mid-Landing)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 6.75, y1: 7.80, sill: 1.85, height: 1.00 },
   { id: 'W2', label: 'W2', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 8.65, y1: 10.65, sill: 0.85, height: 1.35 },
   { id: 'W3', label: 'W3', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 12.25, y1: 13.65, sill: 1.05, height: 1.15 },
-  { id: 'W4', label: 'W4 (Kitchen)', wallId: 'ext_north', orientation: 'H', x0: 1.85, x1: 3.05, y: 14.40, sill: 1.05, height: 1.15 },
-  { id: 'W11', label: 'W11 (Kitchen)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 11.15, y1: 12.20, sill: 0.90, height: 1.35 },
+  { id: 'W4', label: 'W4 (അടുക്കള ജനൽ)', wallId: 'ext_north', orientation: 'H', x0: 1.85, x1: 3.05, y: 14.40, sill: 1.05, height: 1.15 },
+  { id: 'W11', label: 'W11 (അടുക്കള ജനൽ)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 11.15, y1: 12.20, sill: 0.90, height: 1.35 },
   // High-level transfer windows keep bedroom doors private while assisting cross-ventilation.
   { id: 'W12', label: 'W12 (High Vent)', wallId: 'spine_south', orientation: 'V', x: 0.225, y0: 7.12, y1: 7.92, sill: 2.12, height: 0.58 },
   { id: 'W13', label: 'W13 (High Vent)', wallId: 'spine_south', orientation: 'V', x: 0.225, y0: 10.22, y1: 11.02, sill: 2.12, height: 0.58 },
@@ -389,7 +389,7 @@ export const WINDOWS = [
   { id: 'V1', label: 'V1', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 4.70, y1: 5.30, sill: 1.75, height: 0.48 },
   { id: 'V2', label: 'V2 (Bath 3 Vent)', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 13.3167, y1: 13.9167, sill: 1.75, height: 0.48 },
   { id: 'W15', label: 'W15 (Laundry)', wallId: 'ext_north', orientation: 'H', x0: -0.35, x1: 0.10, y: 14.40, sill: 1.05, height: 1.15 },
-  { id: 'W16', label: 'W16 (Common WC High Window)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 3.70, y1: 4.35, sill: 1.72, height: 0.52 },
+  { id: 'W16', label: 'W16 (Under-Stair WC High Window)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 5.05, y1: 5.65, sill: 1.62, height: 0.48 },
 ];
 
 export function computeAreaStats() {
@@ -447,7 +447,7 @@ export function fmtFeetInches(meters) {
 }
 
 export const LAYOUT_STORAGE_KEY = 'homeplan_edits_v8';
-const LAYOUT_SCHEMA_VERSION = 13;
+const LAYOUT_SCHEMA_VERSION = 15;
 
 function migrateSavedFurniture(items, version) {
   if (version >= 9) return items.map((it) => ({ ...it }));
@@ -500,8 +500,8 @@ export const DEFAULT_HOUSE_PLACEMENT = {
 };
 
 export const DEFAULT_ARCHITECTURE = {
-  stair: { hx: 2.30, hy: 6.45 },
-  commonBath: { hx: 2.90, hy: 4.065 },
+  stair: { hx: 2.35, hy: 6.45 },
+  commonBath: { hx: 2.90, hy: 5.425 },
 };
 
 export function getPlotHalfWidthAtY(py) {
@@ -510,17 +510,17 @@ export function getPlotHalfWidthAtY(py) {
 }
 
 export const DEFAULT_FURNITURE = [
-  { id: 'f_kitchen_l', type: 'kitchen_l', name: 'Open Kitchen L-Counter & Hob/Sink', hx: 2.50, hy: 12.97, w: 1.92, d: 2.66, rotDeg: 0 },
-  { id: 'f_fridge', type: 'fridge', name: 'Double-Door Refrigerator', hx: 2.05, hy: 12.10, w: 0.72, d: 0.74, rotDeg: 180 },
+  { id: 'f_kitchen_l', type: 'kitchen_u', name: 'U-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ', hx: 1.875, hy: 12.775, w: 3.15, d: 3.05, rotDeg: 0 },
+  { id: 'f_fridge', type: 'fridge', name: 'അടുക്കള ഫ്രിഡ്ജ്', hx: 1.30, hy: 11.70, w: 0.72, d: 0.74, rotDeg: 0 },
   { id: 'f_dining_6', type: 'dining_set_6', name: 'Extendable 4-to-6-Seater Table', hx: 2.00, hy: 9.55, w: 0.90, d: 1.40, rotDeg: 0 },
-  { id: 'f_living_rug', type: 'rug', name: 'Living Area Rug', hx: 1.50, hy: 2.05, w: 1.80, d: 1.50, rotDeg: 0 },
-  { id: 'f_sectional', type: 'sofa3', name: 'Living Three-Seater Sofa', hx: 0.80, hy: 2.10, w: 2.00, d: 0.84, rotDeg: 90 },
-  { id: 'f_single_seat', type: 'lounge_chair', name: 'Living Single Seat', hx: 2.45, hy: 2.05, w: 0.58, d: 0.62, rotDeg: 90 },
-  { id: 'f_coffee_tbl', type: 'coffee_table', name: 'Living Coffee Table', hx: 1.65, hy: 2.05, w: 0.60, d: 0.72, rotDeg: 0 },
-  { id: 'f_library', type: 'bookcase', name: 'Timber Living Book Library', hx: 0.47, hy: 3.75, w: 1.25, d: 0.22, rotDeg: 90 },
-  { id: 'f_desktop', type: 'desktop_desk', name: 'Living Desktop Workstation', hx: 3.00, hy: 0.90, w: 0.80, d: 0.52, rotDeg: 0 },
-  { id: 'f_cbath_wc', type: 'indian_wc', name: 'Common Indian Squat WC', hx: 2.82, hy: 4.10, w: 0.62, d: 0.82, rotDeg: 0 },
-  { id: 'f_cbath_tap', type: 'tap', name: 'Common WC Tap', hx: 2.90, hy: 4.50, w: 0.12, d: 0.12, rotDeg: 0 },
+  { id: 'f_living_rug', type: 'rug', name: 'Living Area Rug', hx: 2.28, hy: 2.75, w: 1.68, d: 2.15, rotDeg: 0 },
+  { id: 'f_sectional', type: 'sofa3', name: 'Living Three-Seater Sofa', hx: 3.00, hy: 2.60, w: 1.96, d: 0.84, rotDeg: 90 },
+  { id: 'f_single_seat', type: 'lounge_chair', name: 'Living Accent Lounge Chair', hx: 1.85, hy: 3.76, w: 0.58, d: 0.62, rotDeg: 0 },
+  { id: 'f_coffee_tbl', type: 'coffee_table', name: 'Living Coffee Table', hx: 1.98, hy: 2.60, w: 0.56, d: 0.78, rotDeg: 0 },
+  { id: 'f_library', type: 'bookcase', name: 'Timber Partition Book Library', hx: 1.80, hy: 4.57, w: 0.92, d: 0.22, rotDeg: 180 },
+  { id: 'f_desktop', type: 'desktop_desk', name: 'Living Desktop Workstation', hx: 3.17, hy: 0.72, w: 0.90, d: 0.52, rotDeg: 90 },
+  { id: 'f_cbath_wc', type: 'indian_wc', name: 'Common Indian Squat WC', hx: 2.74, hy: 5.60, w: 0.58, d: 0.78, rotDeg: 0 },
+  { id: 'f_cbath_tap', type: 'tap', name: 'Common WC Tap', hx: 2.74, hy: 6.00, w: 0.12, d: 0.12, rotDeg: 0 },
   { id: 'f_porch_ch1', type: 'lounge_chair', name: 'Porch Lounge Chair 1', hx: 2.50, hy: -0.78, w: 0.58, d: 0.62, rotDeg: 0 },
   { id: 'f_porch_ch2', type: 'lounge_chair', name: 'Porch Lounge Chair 2', hx: 3.20, hy: -0.78, w: 0.58, d: 0.62, rotDeg: 0 },
   // Bedroom 1 (South-West; same floor area as Bedrooms 2 and 3)
@@ -554,9 +554,11 @@ export const FURNITURE_CATALOG = [
   { type: 'queen_bed', name: 'Queen Bed (75"×60")', w: 2.05, d: 1.62 },
   { type: 'desk', name: 'Study Desk + Chair', w: 0.60, d: 0.84 },
   { type: 'wardrobe', name: 'Wardrobe', w: 0.95, d: 0.60 },
-  { type: 'kitchen_bar', name: 'Breakfast Bar + Stools', w: 1.32, d: 0.58 },
+  { type: 'kitchen_bar', name: 'പ്രാതൽ കൗണ്ടറും ഇരിപ്പിടങ്ങളും', w: 1.32, d: 0.58 },
   { type: 'dining_set_6', name: 'Compact Extendable Dining Table (6 Seats)', w: 0.90, d: 1.70 },
-  { type: 'fridge', name: 'Double-Door Refrigerator', w: 0.72, d: 0.74 },
+  { type: 'fridge', name: 'ഇരട്ടവാതിൽ ഫ്രിഡ്ജ്', w: 0.72, d: 0.74 },
+  { type: 'kitchen_u', name: 'U-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ', w: 3.15, d: 3.05 },
+  { type: 'kitchen_l', name: 'L-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ', w: 1.92, d: 2.66 },
   { type: 'laundry_set', name: 'Washing Machine + Rack', w: 1.44, d: 0.68 },
   { type: 'plant', name: 'Potted Plant', w: 0.48, d: 0.48 },
   { type: 'bookcase', name: 'Timber Book Library', w: 1.25, d: 0.22 },
@@ -575,7 +577,8 @@ export function loadLayoutState() {
       const architectureShiftX = savedVersion < 10;
       const serviceRearranged = savedVersion < 11;
       const commonBathRedesigned = savedVersion < 12;
-      const commonBathRepositioned = savedVersion < 13;
+      const commonBathRepositioned = savedVersion < 14;
+      const kitchenReconfigured = savedVersion < 15;
       const hasSavedFurniture = Array.isArray(parsed?.furniture);
       const migratedBathHx = architectureShiftX ? oldBathHx - 0.125 : oldBathHx;
       const commonBathHx = commonBathRepositioned ? DEFAULT_ARCHITECTURE.commonBath.hx
@@ -589,7 +592,11 @@ export function loadLayoutState() {
         delete savedOpenings.D6;
         delete savedOpenings.D8;
       }
-      if (commonBathRepositioned) delete savedOpenings.D7;
+      if (commonBathRepositioned) {
+        delete savedOpenings.D7;
+        delete savedOpenings.W9;
+        delete savedOpenings.W16;
+      }
       const savedFurniture = hasSavedFurniture
         ? migrateSavedFurniture(parsed.furniture, savedVersion)
         : DEFAULT_FURNITURE.map((it) => ({ ...it }));
@@ -598,6 +605,10 @@ export function loadLayoutState() {
           ? { ...item, hx: +(item.hx - 0.125).toFixed(2) }
           : { ...item };
         if (commonBathRepositioned && hasSavedFurniture && ['f_cbath_wc', 'f_cbath_tap', 'f_sectional', 'f_single_seat', 'f_coffee_tbl', 'f_library', 'f_desktop', 'f_living_rug'].includes(item.id)) {
+          const fixture = DEFAULT_FURNITURE.find((candidate) => candidate.id === item.id);
+          if (fixture) moved = { ...fixture };
+        }
+        if (kitchenReconfigured && hasSavedFurniture && ['f_kitchen_l', 'f_fridge'].includes(item.id)) {
           const fixture = DEFAULT_FURNITURE.find((candidate) => candidate.id === item.id);
           if (fixture) moved = { ...fixture };
         }
@@ -616,6 +627,13 @@ export function loadLayoutState() {
           if (fixture) furniture.push({ ...fixture });
         });
       }
+      if (kitchenReconfigured) {
+        ['f_kitchen_l', 'f_fridge'].forEach((id) => {
+          if (furniture.some((item) => item.id === id)) return;
+          const fixture = DEFAULT_FURNITURE.find((item) => item.id === id);
+          if (fixture) furniture.push({ ...fixture });
+        });
+      }
       return {
         layoutVersion: LAYOUT_SCHEMA_VERSION,
         housePlacement: {
@@ -624,8 +642,10 @@ export function loadLayoutState() {
         },
         architecture: {
           stair: {
-            hx: architectureShiftX ? Math.max(2.30, Math.min(2.40, oldStairHx - 0.10)) : oldStairHx,
-            hy: Number.isFinite(parsed?.architecture?.stair?.hy) ? parsed.architecture.stair.hy : DEFAULT_ARCHITECTURE.stair.hy,
+            hx: commonBathRepositioned ? DEFAULT_ARCHITECTURE.stair.hx
+              : architectureShiftX ? Math.max(2.30, Math.min(2.40, oldStairHx - 0.10)) : oldStairHx,
+            hy: commonBathRepositioned ? DEFAULT_ARCHITECTURE.stair.hy
+              : Number.isFinite(parsed?.architecture?.stair?.hy) ? parsed.architecture.stair.hy : DEFAULT_ARCHITECTURE.stair.hy,
           },
           commonBath: {
             hx: commonBathHx,

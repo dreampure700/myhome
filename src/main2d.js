@@ -237,24 +237,41 @@ function renderFloorPlanSVG() {
     const r = rectFromHouse(hx0, hx1, hy0, hy1);
     return el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill, rx }, stairG);
   }
-  // East-side U stair: keep a continuous west passage from living through to dining.
+  // Reversed U-stair: Flight 1 (west, 1.00 m) climbs North; Flight 2 (east, 1.10 m) climbs South above the under-stair WC.
   const stairD = archDelta('stair');
+  const wcD = archDelta('commonBath');
+  const wcCorner = rectFromHouse(2.35 + wcD.x, 3.45 + wcD.x, 4.80 + wcD.y, 6.05 + wcD.y);
+  el('rect', { x: wcCorner.x, y: wcCorner.y, width: wcCorner.w, height: wcCorner.h, fill: '#cfe9f0', opacity: 0.85, stroke: '#0284c7', 'stroke-width': 1, 'stroke-dasharray': '4,3', 'data-arch-id': 'commonBath', style: state.editMode ? 'cursor:move' : '' }, svg);
   for (let i = 0; i < 9; i++) {
     const yy = 4.85 + i * 0.25 + stairD.y;
-    sRect(2.35 + stairD.x, 3.35 + stairD.x, yy, yy + 0.25, '#f8fafc');
-    if (yy - stairD.y < 5.05 || yy - stairD.y >= 6.55) sRect(1.25 + stairD.x, 2.25 + stairD.x, yy, yy + 0.25, '#f8fafc');
+    sRect(1.25 + stairD.x, 2.25 + stairD.x, yy, yy + 0.25, '#f8fafc');
+    // Flight 2 above y >= 6.10 is solid; y < 6.10 passes overhead above the under-stair WC (shown dashed later).
+    if (4.85 + i * 0.25 >= 6.05) {
+      const f2r = rectFromHouse(2.35 + stairD.x, 3.45 + stairD.x, yy, yy + 0.25);
+      el('rect', { x: f2r.x, y: f2r.y, width: f2r.w, height: f2r.h, fill: '#f8fafc', opacity: 0.72 }, stairG);
+    }
   }
-  sRect(1.25 + stairD.x, 3.35 + stairD.x, 7.10 + stairD.y, 8.05 + stairD.y, '#f1f5f9');
+  sRect(1.25 + stairD.x, 3.45 + stairD.x, 7.10 + stairD.y, 8.05 + stairD.y, '#f1f5f9');
   for (let i = 0; i <= 9; i++) {
     const yy = 4.85 + i * 0.25 + stairD.y;
-    el('line', { x1: tx(2.35 + stairD.x), y1: ty(yy), x2: tx(3.35 + stairD.x), y2: ty(yy), stroke: '#64748b', 'stroke-width': 0.8 }, stairG);
     el('line', { x1: tx(1.25 + stairD.x), y1: ty(yy), x2: tx(2.25 + stairD.x), y2: ty(yy), stroke: '#64748b', 'stroke-width': 0.8 }, stairG);
+    const overhead = (4.85 + i * 0.25) < 6.05;
+    el('line', {
+      x1: tx(2.35 + stairD.x),
+      y1: ty(yy),
+      x2: tx(3.45 + stairD.x),
+      y2: ty(yy),
+      stroke: '#64748b',
+      'stroke-width': 0.8,
+      ...(overhead ? { 'stroke-dasharray': '3,2', opacity: 0.75 } : {}),
+    }, stairG);
   }
-  el('line', { x1: tx(2.85 + stairD.x), y1: ty(4.98 + stairD.y), x2: tx(2.85 + stairD.x), y2: ty(6.98 + stairD.y), stroke: '#0f172a', 'stroke-width': 1.3 }, stairG);
-  textEl('UP', { x: tx(2.85 + stairD.x) + 5, y: ty(6.05 + stairD.y), 'font-size': 8, 'font-weight': 800, fill: '#0f172a' }, stairG);
-  const wcD = archDelta('commonBath');
-  const wcCorner = rectFromHouse(2.35 + wcD.x, 3.45 + wcD.x, 3.55 + wcD.y, 4.58 + wcD.y);
-  el('rect', { x: wcCorner.x, y: wcCorner.y, width: wcCorner.w, height: wcCorner.h, fill: '#cfe9f0', opacity: 0.8, stroke: '#0284c7', 'stroke-width': 1, 'stroke-dasharray': '4,3', 'data-arch-id': 'commonBath', style: state.editMode ? 'cursor:move' : '' }, svg);
+  // Flight 1 UP arrow (North toward mid-landing) & Flight 2 arrow (South to Terrace above WC)
+  el('line', { x1: tx(1.75 + stairD.x), y1: ty(4.98 + stairD.y), x2: tx(1.75 + stairD.x), y2: ty(6.95 + stairD.y), stroke: '#0f172a', 'stroke-width': 1.3 }, stairG);
+  el('path', { d: `M ${tx(1.75 + stairD.x) - 4} ${ty(6.95 + stairD.y) + 6} L ${tx(1.75 + stairD.x)} ${ty(6.95 + stairD.y)} L ${tx(1.75 + stairD.x) + 4} ${ty(6.95 + stairD.y) + 6}`, fill: 'none', stroke: '#0f172a', 'stroke-width': 1.3 }, stairG);
+  textEl('UP', { x: tx(1.75 + stairD.x) + 5, y: ty(5.95 + stairD.y), 'font-size': 8, 'font-weight': 800, fill: '#0f172a' }, stairG);
+  el('line', { x1: tx(3.15 + stairD.x), y1: ty(7.00 + stairD.y), x2: tx(3.15 + stairD.x), y2: ty(6.18 + stairD.y), stroke: '#475569', 'stroke-width': 1.1, 'stroke-dasharray': '3,2' }, stairG);
+  el('path', { d: `M ${tx(3.15 + stairD.x) - 3.5} ${ty(6.18 + stairD.y) - 5} L ${tx(3.15 + stairD.x)} ${ty(6.18 + stairD.y)} L ${tx(3.15 + stairD.x) + 3.5} ${ty(6.18 + stairD.y) - 5}`, fill: 'none', stroke: '#475569', 'stroke-width': 1.1 }, stairG);
   stairG.setAttribute('data-arch-id', 'stair');
   stairG.setAttribute('style', state.editMode ? 'cursor:move' : '');
   const walkRoute = rectFromHouse(0.30, 1.25, 4.80, 8.05);
@@ -297,6 +314,31 @@ function renderFloorPlanSVG() {
     }
 
     switch (item.type) {
+      case 'kitchen_u': {
+        const hw = item.w / 2, hd = item.d / 2;
+        // Keep a 0.90 m north-west opening to the laundry while forming a compact U around the work aisle.
+        lBox(-hw, -hw + 0.60, -hd + 0.15, hd - 0.60, '#cbd5e1', 1);
+        lBox(hw - 0.60, hw, -hd + 0.95, hd - 0.60, '#cbd5e1', 1);
+        lBox(-hw + 0.90, hw, hd - 0.60, hd, '#cbd5e1', 1);
+        lBox(-hw + 0.04, -hw + 0.56, -hd + 0.18, hd - 0.63, '#e2e8f0', 0);
+        lBox(hw - 0.56, hw - 0.04, -hd + 0.98, hd - 0.63, '#e2e8f0', 0);
+        lBox(-hw + 0.93, hw - 0.04, hd - 0.56, hd - 0.04, '#e2e8f0', 0);
+        const hobX = -hw + 0.30, hobY = -0.175;
+        lBox(hobX - 0.23, hobX + 0.23, hobY - 0.22, hobY + 0.22, '#334155', 2);
+        [-0.11, 0.11].forEach((dx) => [-0.10, 0.10].forEach((dy) => {
+          el('circle', { cx: dx * sX * S + hobX * sX * S, cy: -(hobY + dy) * S, r: 0.065 * S, fill: '#111827', stroke: '#94a3b8', 'stroke-width': 0.7 }, g);
+        }));
+        const sinkX = hw - 0.30, sinkY = 0.075;
+        lBox(sinkX - 0.22, sinkX + 0.22, sinkY - 0.19, sinkY + 0.19, '#64748b', 5);
+        lBox(sinkX - 0.17, sinkX + 0.17, sinkY - 0.14, sinkY + 0.14, '#cbd5e1', 5);
+        el('circle', { cx: sinkX * sX * S, cy: -sinkY * S, r: 0.045 * S, fill: '#0f766e', stroke: strokeCol, 'stroke-width': 0.6 }, g);
+        const chopY = hd - 0.30;
+        lBox(-0.48, 0.33, chopY - 0.22, chopY + 0.22, '#b88656', 3);
+        [[-0.27, -0.08, '#16a34a'], [-0.09, 0.02, '#dc2626'], [0.12, 0.08, '#eab308']].forEach(([x, y, fill]) => {
+          el('circle', { cx: x * sX * S, cy: -(chopY + y) * S, r: 0.045 * S, fill }, g);
+        });
+        break;
+      }
       case 'kitchen_l':
         lBox(0.32, 0.94, -1.32, 1.31, '#e2e8f0', 0);
         lBox(-0.95, 0.32, 0.71, 1.31, '#e2e8f0', 0);
@@ -359,8 +401,14 @@ function renderFloorPlanSVG() {
       case 'bookcase': {
         const hw = item.w / 2, hd = item.d / 2;
         lBox(-hw, hw, -hd, hd, '#946b49', 1);
-        [-0.38, -0.12, 0.14, 0.40].forEach((cx, i) => {
-          lBox(cx - 0.09, cx + 0.09, -hd + 0.025, hd - 0.025, ['#2563eb', '#b45309', '#15803d', '#7e22ce'][i], 1);
+        const colors = ['#2563eb', '#b45309', '#15803d', '#7e22ce'];
+        const span = Math.max(0.4, item.w - 0.14);
+        const count = colors.length;
+        const pitch = span / count;
+        colors.forEach((col, i) => {
+          const cx = -span / 2 + (i + 0.5) * pitch;
+          const bw = Math.min(0.16, pitch * 0.72);
+          lBox(cx - bw / 2, cx + bw / 2, -hd + 0.025, hd - 0.025, col, 1);
         });
         break;
       }
@@ -378,7 +426,7 @@ function renderFloorPlanSVG() {
         break;
       }
       case 'coffee_table':
-        lBox(-0.40, 0.40, -0.50, 0.50, '#f8fafc', 3);
+        lBox(-item.w / 2, item.w / 2, -item.d / 2, item.d / 2, '#f8fafc', 3);
         break;
       case 'lounge_chair':
         lBox(-0.28, 0.28, -0.30, 0.30, '#e2e8f0', 5);
@@ -407,11 +455,11 @@ function renderFloorPlanSVG() {
         break;
       case 'desktop_desk':
         lBox(-item.w / 2, item.w / 2, -item.d / 2, item.d / 2, '#b88656', 2);
-        lBox(-0.12, 0.12, -0.18, -0.06, '#1e293b', 1);
-        lBox(-0.07, 0.07, -0.06, -0.015, '#93c5fd', 1);
-        lBox(-0.18, 0.18, 0.025, 0.12, '#e2e8f0', 1);
-        lBox(0.29, 0.40, -0.08, 0.10, '#64748b', 1);
-        el('circle', { cx: -0.56 * sX * S, cy: 0, r: 0.18 * S, fill: '#cbd5e1', stroke: strokeCol, 'stroke-width': sw }, g);
+        lBox(-0.14, 0.14, 0.08, 0.18, '#1e293b', 1);
+        lBox(-0.08, 0.08, 0.03, 0.08, '#93c5fd', 1);
+        lBox(-0.18, 0.18, -0.14, -0.02, '#e2e8f0', 1);
+        lBox(0.26, 0.39, -0.10, 0.12, '#64748b', 1);
+        el('circle', { cx: 0, cy: 0.48 * S, r: 0.18 * S, fill: '#cbd5e1', stroke: strokeCol, 'stroke-width': sw }, g);
         break;
       case 'wardrobe':
         lBox(-item.w / 2, item.w / 2, -item.d / 2, item.d / 2, '#cbd5e1', 2);
@@ -438,6 +486,27 @@ function renderFloorPlanSVG() {
   }
 
   layoutState.furniture.forEach(drawItem2D);
+
+  // Kitchen work triangle: shortest practical paths between cooling, washing and cooking zones.
+  const kitchenTriangle = [
+    { id: 'fridge', hx: 1.30, hy: 11.70, label: 'ഫ്രിഡ്ജ്' },
+    { id: 'hob', hx: 0.60, hy: 12.60, label: 'ഹോബ്' },
+    { id: 'sink', hx: 3.15, hy: 12.85, label: 'സിങ്ക്' },
+  ];
+  el('polyline', {
+    points: [...kitchenTriangle, kitchenTriangle[0]].map((p) => `${tx(p.hx)},${ty(p.hy)}`).join(' '),
+    fill: 'none', stroke: '#15803d', 'stroke-width': 1.5, 'stroke-dasharray': '5,4', opacity: 0.82,
+  }, svg);
+  kitchenTriangle.forEach((p) => {
+    const px = tx(p.hx), py = ty(p.hy);
+    el('circle', { cx: px, cy: py, r: 4, fill: '#16a34a', stroke: '#ffffff', 'stroke-width': 1.2 }, svg);
+    textEl(p.label, { x: px + 8, y: py - 6, 'font-size': 8, 'font-weight': 800, fill: '#166534' }, svg);
+  });
+  [
+    { x: 0.95, y: 12.15, label: '1.14 മീ' },
+    { x: 1.875, y: 12.725, label: '2.56 മീ' },
+    { x: 2.225, y: 12.275, label: '2.18 മീ' },
+  ].forEach((edge) => textEl(edge.label, { x: tx(edge.x), y: ty(edge.y), 'font-size': 7, 'font-weight': 700, fill: '#166534' }, svg));
 
   // ==================== WALLS WITH OPENING CUTOUTS ====================
   const wallG = el('g', { fill: '#1e293b' }, svg);
@@ -541,8 +610,8 @@ function renderFloorPlanSVG() {
   stats.roomStats.forEach((r) => {
     const sd = r.id === 'staircase' ? archDelta('stair') : { x: 0, y: 0 };
     const rd = r.id === 'common_bath' ? archDelta('commonBath') : { x: 0, y: 0 };
-    const cx = r.id === 'staircase' ? tx(2.30 + sd.x) : tx((r.x0 + r.x1) / 2 + rd.x);
-    const cy = r.id === 'staircase' ? ty(7.45 + sd.y) : ty((r.y0 + r.y1) / 2 + rd.y);
+    const cx = r.id === 'staircase' ? tx(2.35 + sd.x) : tx((r.x0 + r.x1) / 2 + rd.x);
+    const cy = r.id === 'staircase' ? ty(7.58 + sd.y) : ty((r.y0 + r.y1) / 2 + rd.y);
     const roomPxW = (r.x1 - r.x0) * S;
     const isNarrow = r.id === 'common_bath';
     const boxW = isNarrow ? 50 : Math.min(136, Math.max(76, roomPxW - 8));
@@ -624,10 +693,10 @@ function renderFloorPlanSVG() {
   drawDimLine(svg, publicOverallX, yBotPorch, publicOverallX, yTop, `TOTAL W/ PORCH: ${fmtLen(HOUSE.lengthM + HOUSE.porchDepthM)}`, state.mirrorX ? -9 : 13, true);
   if (state.editMode) {
     const sd = archDelta('stair');
-    const sr = rectFromHouse(1.25 + sd.x, 3.35 + sd.x, 4.85 + sd.y, 8.05 + sd.y);
+    const sr = rectFromHouse(1.25 + sd.x, 3.45 + sd.x, 4.85 + sd.y, 8.05 + sd.y);
     el('rect', { x: sr.x, y: sr.y, width: sr.w, height: sr.h, fill: 'transparent', 'pointer-events': 'all', 'data-arch-id': 'stair', style: 'cursor:move' }, svg);
     const bd = archDelta('commonBath');
-    const br = rectFromHouse(2.25 + bd.x, 3.45 + bd.x, 3.45 + bd.y, 4.68 + bd.y);
+    const br = rectFromHouse(2.25 + bd.x, 3.45 + bd.x, 4.68 + bd.y, 6.15 + bd.y);
     el('rect', { x: br.x, y: br.y, width: br.w, height: br.h, fill: 'transparent', 'pointer-events': 'all', 'data-arch-id': 'commonBath', style: 'cursor:move' }, svg);
     [...DOORS.map(movedDoor), ...WINDOWS.map(movedWindow)].forEach((opening) => {
       const hit = openingHitBounds(opening);
@@ -936,8 +1005,8 @@ function attach2DDragHandlers() {
         startPt = svgClientToCoords(floorSvg, e.clientX, e.clientY);
         const isStair = id === 'stair';
         const bounds = isStair
-          ? { x0: -1.05, x1: 1.05, y0: -1.60, y1: 1.60 }
-          : { x0: -0.525, x1: 0.525, y0: -0.63, y1: 0.63 };
+          ? { x0: -1.10, x1: 1.10, y0: -1.60, y1: 1.60 }
+          : { x0: -0.65, x1: 0.55, y0: -0.745, y1: 0.725 };
         const previewRect = rectFromHouse(pos.hx + bounds.x0, pos.hx + bounds.x1, pos.hy + bounds.y0, pos.hy + bounds.y1);
         architecturePreview = el('rect', { x: previewRect.x, y: previewRect.y, width: previewRect.w, height: previewRect.h, fill: '#f59e0b', 'fill-opacity': 0.18, stroke: '#d97706', 'stroke-width': 2, 'stroke-dasharray': '7,4', 'pointer-events': 'none' }, floorSvg);
         floorSvg.setPointerCapture(e.pointerId);
@@ -970,17 +1039,17 @@ function attach2DDragHandlers() {
       const dyM = -(cur.y - startPt.y) / S;
       if (dragArchitecture) {
         const pos = layoutState.architecture[dragArchitecture];
-        const minX = dragArchitecture === 'stair' ? 2.30 : 2.90;
-        const maxX = dragArchitecture === 'stair' ? 2.40 : 2.90;
-        const minY = dragArchitecture === 'stair' ? 6.40 : 3.95;
-        const maxY = dragArchitecture === 'stair' ? 9.65 : 4.065;
+        const minX = dragArchitecture === 'stair' ? 2.35 : 2.90;
+        const maxX = dragArchitecture === 'stair' ? 2.35 : 2.90;
+        const minY = dragArchitecture === 'stair' ? 6.45 : 5.425;
+        const maxY = dragArchitecture === 'stair' ? 6.65 : 5.60;
         pos.hx = Math.round(Math.max(minX, Math.min(maxX, origHx + dxM)) * 10) / 10;
         pos.hy = Math.round(Math.max(minY, Math.min(maxY, origHy + dyM)) * 10) / 10;
         if (architecturePreview) {
           const isStair = dragArchitecture === 'stair';
           const bounds = isStair
-            ? { x0: -1.05, x1: 1.05, y0: -1.60, y1: 1.60 }
-            : { x0: -0.65, x1: 0.55, y0: -0.615, y1: 0.615 };
+            ? { x0: -1.10, x1: 1.10, y0: -1.60, y1: 1.60 }
+            : { x0: -0.65, x1: 0.55, y0: -0.745, y1: 0.725 };
           const rr = rectFromHouse(pos.hx + bounds.x0, pos.hx + bounds.x1, pos.hy + bounds.y0, pos.hy + bounds.y1);
           architecturePreview.setAttribute('x', rr.x);
           architecturePreview.setAttribute('y', rr.y);

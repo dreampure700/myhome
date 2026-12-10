@@ -645,19 +645,22 @@ function buildHouse() {
     if (wall.id === 'screen_return' || wall.id === 'screen_wc_return') {
       const h = wall.height || 2.55;
       addHouseBox(houseGroup, wall.x0, wall.x1, wall.y0, wall.y1, P, P + h - 0.06, MATS.woodLight);
-      addHouseBox(houseGroup, wall.x0, wall.x1, wall.y0, wall.y1, P + h - 0.08, P + h, MATS.woodDark);
+      addHouseBox(houseGroup, wall.x0, wall.x1, wall.y0, wall.y1, P + h - 0.06, P + h, MATS.woodDark);
       return;
     }
     if (wall.id === 'screen_liv_din') {
-      const h = wall.height || 2.35;
-      // Opaque feature screen blocks the entry sightline; its open top gap shares daylight.
-      addHouseBox(houseGroup, wall.x0, wall.x1, wall.y0, wall.y1, P, P + h - 0.06, MATS.woodLight);
-      addHouseBox(houseGroup, wall.x0, wall.x1, wall.y0, wall.y1, P + h - 0.08, P + h, MATS.woodDark);
-      const count = 19;
-      const step = (wall.x1 - wall.x0 - 0.06) / (count - 1);
+      const h = wall.height || 2.55;
+      const shelfTop = 2.08;
+      // Timber library feature wall: solid warm wood backing behind bookshelves + upper open slats for shared light.
+      addHouseBox(houseGroup, wall.x0, wall.x1, wall.y0, wall.y1, P, P + shelfTop, MATS.woodLight);
+      addHouseBox(houseGroup, wall.x0, wall.x0 + 0.06, wall.y0, wall.y1, P + shelfTop, P + h - 0.06, MATS.woodDark);
+      addHouseBox(houseGroup, wall.x1 - 0.06, wall.x1, wall.y0, wall.y1, P + shelfTop, P + h - 0.06, MATS.woodDark);
+      addHouseBox(houseGroup, wall.x0, wall.x1, wall.y0, wall.y1, P + h - 0.06, P + h, MATS.woodDark);
+      const count = 11;
+      const step = (wall.x1 - wall.x0 - 0.16) / (count - 1);
       for (let i = 0; i < count; i++) {
-        const sx = wall.x0 + 0.03 + i * step;
-        addHouseBox(houseGroup, sx - 0.018, sx + 0.018, wall.y0 - 0.012, wall.y0 + 0.012, P + 0.08, P + h - 0.08, MATS.screenWood);
+        const sx = wall.x0 + 0.08 + i * step;
+        addHouseBox(houseGroup, sx - 0.018, sx + 0.018, wall.y0 + 0.02, wall.y1 - 0.02, P + shelfTop, P + h - 0.06, MATS.screenWood);
       }
       return;
     }
@@ -845,7 +848,7 @@ function buildHouse() {
     clickableOpeningMeshes.push(mesh);
   });
 
-  // Compact U-shaped stair: separate 1.00 m up/down flights, with centre and outer handrails.
+  // Reversed U-shaped stair: Flight 1 (west, 1.00 m) climbs North; Flight 2 (east, 1.10 m) climbs South above the under-stair WC.
   const stairP = P + 0.02;
   const stairDelta = archDelta('stair');
   const stepRun = 0.25;
@@ -853,13 +856,27 @@ function buildHouse() {
   for (let i = 0; i < 9; i++) {
     const y0 = 4.85 + i * stepRun + stairDelta.y;
     const h = (i + 1) * rise;
-    addHouseBox(houseGroup, 2.35 + stairDelta.x, 3.35 + stairDelta.x, y0, y0 + stepRun, stairP + h - rise, stairP + h, MATS.woodMed);
+    addHouseBox(houseGroup, 1.25 + stairDelta.x, 2.25 + stairDelta.x, y0, y0 + stepRun, stairP + h - rise, stairP + h, MATS.woodMed);
     const y1 = 7.10 - i * stepRun + stairDelta.y;
     const h2 = (10 + i) * rise;
-    addHouseBox(houseGroup, 1.25 + stairDelta.x, 2.25 + stairDelta.x, y1 - stepRun, y1, stairP + h2 - rise, stairP + h2, MATS.woodMed);
+    addHouseBox(houseGroup, 2.35 + stairDelta.x, 3.45 + stairDelta.x, y1 - stepRun, y1, stairP + h2 - rise, stairP + h2, MATS.woodMed);
   }
-  addHouseBox(houseGroup, 1.25 + stairDelta.x, 3.35 + stairDelta.x, 7.10 + stairDelta.y, 8.05 + stairDelta.y, stairP + 9 * rise - 0.06, stairP + 9 * rise, MATS.woodMed);
-  // Sloped steel handrails follow both flights.
+  addHouseBox(houseGroup, 1.25 + stairDelta.x, 3.45 + stairDelta.x, 7.10 + stairDelta.y, 8.05 + stairDelta.y, stairP + 9 * rise - 0.10, stairP + 9 * rise, MATS.woodMed);
+  // Sloped waist slab soffit beneath Flight 2 encloses the under-stair Common WC ceiling cleanly.
+  {
+    const a = houseToWorld(2.90 + stairDelta.x, 7.10 + stairDelta.y);
+    const b = houseToWorld(2.90 + stairDelta.x, 4.85 + stairDelta.y);
+    const dz = b.z - a.z;
+    const dy = 9 * rise;
+    const len = Math.hypot(dz, dy);
+    const soffit = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.10, len), MATS.intWall);
+    soffit.position.set((a.x + b.x) / 2, stairP + 13.5 * rise - 0.085, (a.z + b.z) / 2);
+    soffit.rotation.x = -Math.atan2(dy, dz);
+    soffit.castShadow = true;
+    soffit.receiveShadow = true;
+    houseGroup.add(soffit);
+  }
+  // Sloped steel handrails & posts follow both flights.
   function addStairRail(x, y0, y1, h0, h1) {
     const a = houseToWorld(x, y0), b = houseToWorld(x, y1);
     const start = new THREE.Vector3(a.x, stairP + h0, a.z);
@@ -870,17 +887,24 @@ function buildHouse() {
     rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis.normalize());
     rail.castShadow = true;
     houseGroup.add(rail);
+    [[a, h0 - 0.90, h0], [b, h1 - 0.90, h1]].forEach(([pt, hb, ht]) => {
+      const postH = Math.max(0.45, ht - hb);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.04, postH, 0.04), MATS.frame);
+      post.position.set(pt.x, stairP + hb + postH / 2, pt.z);
+      post.castShadow = true;
+      houseGroup.add(post);
+    });
   }
-  addStairRail(3.35 + stairDelta.x, 4.90 + stairDelta.y, 7.05 + stairDelta.y, 0.92, 2.47);
-  addStairRail(2.35 + stairDelta.x, 4.90 + stairDelta.y, 7.05 + stairDelta.y, 0.92, 2.47);
-  addStairRail(2.25 + stairDelta.x, 7.05 + stairDelta.y, 4.90 + stairDelta.y, 2.47, 4.02);
-  addStairRail(1.25 + stairDelta.x, 7.05 + stairDelta.y, 4.90 + stairDelta.y, 2.47, 4.02);
+  addStairRail(1.25 + stairDelta.x, 4.90 + stairDelta.y, 7.05 + stairDelta.y, 0.92, 2.47);
+  addStairRail(2.25 + stairDelta.x, 4.90 + stairDelta.y, 7.05 + stairDelta.y, 0.92, 2.47);
+  addStairRail(2.35 + stairDelta.x, 7.05 + stairDelta.y, 4.90 + stairDelta.y, 2.47, 4.02);
+  addStairRail(3.40 + stairDelta.x, 7.05 + stairDelta.y, 4.90 + stairDelta.y, 2.47, 4.02);
 
   const archHitMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
   const bathDelta = archDelta('commonBath');
   [
-    { id: 'stair', x0: 1.25 + stairDelta.x, x1: 3.35 + stairDelta.x, y0: 4.85 + stairDelta.y, y1: 8.05 + stairDelta.y },
-    { id: 'commonBath', x0: 2.25 + bathDelta.x, x1: 3.45 + bathDelta.x, y0: 3.45 + bathDelta.y, y1: 4.68 + bathDelta.y },
+    { id: 'stair', x0: 1.25 + stairDelta.x, x1: 3.45 + stairDelta.x, y0: 4.85 + stairDelta.y, y1: 8.05 + stairDelta.y },
+    { id: 'commonBath', x0: 2.25 + bathDelta.x, x1: 3.45 + bathDelta.x, y0: 4.68 + bathDelta.y, y1: 6.15 + bathDelta.y },
   ].forEach((hit) => {
     const p0 = houseToWorld(hit.x0, hit.y0), p1 = houseToWorld(hit.x1, hit.y1);
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(p1.x - p0.x), 0.025, Math.abs(p1.z - p0.z)), archHitMaterial);
@@ -962,16 +986,20 @@ function buildRoof() {
     }
   });
 
-  // Safety Glass & Steel Balustrade Railing around the Stairwell Opening (leaving North y1 open for exit!)
+  // Safety Glass & Steel Balustrade Railing around the Stairwell Opening (leaving South Flight-2 exit op.x0+1.10..op.x1 open!)
   const rTop = pBot + 0.92;
-  // South edge of opening (op.x0..op.x1 at op.y0)
-  addHouseBox(roofGroup, op.x0, op.x1, op.y0 - 0.04, op.y0 + 0.02, pBot + 0.06, rTop - 0.06, MATS.glass, false, false);
-  addHouseBox(roofGroup, op.x0, op.x1, op.y0 - 0.05, op.y0 + 0.03, rTop - 0.05, rTop, MATS.frame);
+  const exitX0 = 2.35 + stairDelta.x;
+  // North edge of opening (op.x0..op.x1 at op.y1)
+  addHouseBox(roofGroup, op.x0, op.x1, op.y1 - 0.02, op.y1 + 0.04, pBot + 0.06, rTop - 0.06, MATS.glass, false, false);
+  addHouseBox(roofGroup, op.x0, op.x1, op.y1 - 0.03, op.y1 + 0.05, rTop - 0.05, rTop, MATS.frame);
+  // South edge over lower Flight 1 (op.x0..exitX0 at op.y0), keeping exitX0..op.x1 open for terrace step-out
+  addHouseBox(roofGroup, op.x0, exitX0, op.y0 - 0.04, op.y0 + 0.02, pBot + 0.06, rTop - 0.06, MATS.glass, false, false);
+  addHouseBox(roofGroup, op.x0, exitX0, op.y0 - 0.05, op.y0 + 0.03, rTop - 0.05, rTop, MATS.frame);
   // West edge of opening (op.y0..op.y1 at op.x0)
   addHouseBox(roofGroup, op.x0 - 0.04, op.x0 + 0.02, op.y0, op.y1, pBot + 0.06, rTop - 0.06, MATS.glass, false, false);
   addHouseBox(roofGroup, op.x0 - 0.05, op.x0 + 0.03, op.y0, op.y1, rTop - 0.05, rTop, MATS.frame);
   // Corner posts
-  [[op.x0, op.y0], [op.x0, op.y1], [op.x1, op.y0]].forEach(([px, py]) => {
+  [[op.x0, op.y0], [exitX0, op.y0], [op.x0, op.y1], [op.x1, op.y1]].forEach(([px, py]) => {
     addHouseBox(roofGroup, px - 0.04, px + 0.04, py - 0.04, py + 0.04, pBot, rTop + 0.02, MATS.frame);
   });
 
@@ -1072,6 +1100,55 @@ function buildFurnitureItemGroup(item) {
   }
 
   switch (item.type) {
+    case 'kitchen_u': {
+      const hw = item.w / 2, hd = item.d / 2;
+      const runs = [
+        [-hw, -hw + 0.60, -hd + 0.15, hd - 0.60],
+        [hw - 0.60, hw, -hd + 0.95, hd - 0.60],
+        [-hw + 0.90, hw, hd - 0.60, hd],
+      ];
+      runs.forEach(([x0, x1, z0, z1]) => {
+        lBox(x0, x1, 0, 0.84, z0, z1, MATS.cabinet);
+        lBox(x0 - 0.015, x1 + 0.015, 0.84, 0.90, z0 - 0.015, z1 + 0.015, MATS.granite);
+      });
+      // Drawer fronts face the center aisle on all three worktop runs.
+      [-1, 0, 1].forEach((i) => lBox(-hw + 0.57, -hw + 0.60, 0.18, 0.48, i * 0.52 - 0.20, i * 0.52 + 0.20, MATS.woodLight));
+      [-1, 0, 1].forEach((i) => lBox(hw - 0.60, hw - 0.57, 0.18, 0.48, i * 0.48 - 0.16, i * 0.48 + 0.16, MATS.woodLight));
+      [-0.45, 0.15, 0.75, 1.35].forEach((x) => lBox(x - 0.22, x + 0.22, 0.18, 0.48, hd - 0.60, hd - 0.57, MATS.woodLight));
+
+      const hobX = -hw + 0.30, hobZ = -0.175;
+      lBox(hobX - 0.23, hobX + 0.23, 0.90, 0.93, hobZ - 0.22, hobZ + 0.22, MATS.frame);
+      [-0.11, 0.11].forEach((dx) => [-0.10, 0.10].forEach((dz) => {
+        const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.018, 16), MATS.steel);
+        burner.position.set(hobX + dx, 0.945, hobZ + dz);
+        grp.add(burner);
+      }));
+      lBox(-hw + 0.02, -hw + 0.045, 0.93, 1.55, hobZ - 0.28, hobZ + 0.28, MATS.granite);
+      lBox(-hw + 0.02, -hw + 0.58, 1.86, 2.04, hobZ - 0.25, hobZ + 0.25, MATS.steel);
+      lBox(-hw + 0.18, -hw + 0.43, 2.04, 2.62, hobZ - 0.11, hobZ + 0.11, MATS.steel);
+
+      const sinkX = hw - 0.30, sinkZ = 0.075;
+      lBox(sinkX - 0.23, sinkX + 0.23, 0.90, 0.93, sinkZ - 0.19, sinkZ + 0.19, MATS.steel);
+      lBox(sinkX - 0.18, sinkX + 0.18, 0.91, 0.925, sinkZ - 0.14, sinkZ + 0.14, MATS.frame);
+      const faucetStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 10), MATS.chrome);
+      faucetStem.position.set(sinkX + 0.16, 1.02, sinkZ - 0.08);
+      grp.add(faucetStem);
+      lBox(sinkX + 0.10, sinkX + 0.23, 1.11, 1.14, sinkZ - 0.10, sinkZ - 0.06, MATS.chrome);
+
+      const chopX = -0.075, chopZ = hd - 0.30;
+      lBox(chopX - 0.47, chopX + 0.43, 0.905, 0.93, chopZ - 0.22, chopZ + 0.22, MATS.woodLight);
+      [
+        [-0.28, -0.05, MATS.kidsBlanket1],
+        [-0.08, 0.05, MATS.pillowAccent],
+        [0.16, 0.09, MATS.sofaCushion],
+      ].forEach(([dx, dz, material]) => {
+        const vegetable = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), material);
+        vegetable.scale.set(1.2, 0.38, 0.8);
+        vegetable.position.set(chopX + dx, 0.965, chopZ + dz);
+        grp.add(vegetable);
+      });
+      break;
+    }
     case 'kitchen_l': {
       // Base cabinets + drawer fronts + granite overhang
       lBox(0.34, 0.94, 0, 0.85, -1.31, 1.32, MATS.cabinet);
@@ -1286,17 +1363,18 @@ function buildFurnitureItemGroup(item) {
       break;
     }
     case 'coffee_table': {
-      lBox(-0.42, 0.42, 0.34, 0.39, -0.52, 0.52, MATS.woodDark);
-      lBox(-0.36, 0.36, 0.14, 0.17, -0.44, 0.44, MATS.woodMed); // lower shelf
-      [[-0.35, -0.46], [0.35, -0.46], [-0.35, 0.46], [0.35, 0.46]].forEach(([lx, lz]) => {
+      const hw = item.w / 2, hd = item.d / 2;
+      lBox(-hw, hw, 0.34, 0.39, -hd, hd, MATS.woodDark);
+      lBox(-hw + 0.05, hw - 0.05, 0.14, 0.17, -hd + 0.06, hd - 0.06, MATS.woodMed); // lower shelf
+      [[-hw + 0.06, -hd + 0.06], [hw - 0.06, -hd + 0.06], [-hw + 0.06, hd - 0.06], [hw - 0.06, hd - 0.06]].forEach(([lx, lz]) => {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.018, 0.34, 8), MATS.frame);
         leg.position.set(lx * sX, 0.17, lz); leg.castShadow = true; grp.add(leg);
       });
       // Decorative tray, books & cup
-      lBox(-0.18, 0.08, 0.39, 0.42, -0.22, 0.04, MATS.bookBlue);
-      lBox(-0.16, 0.06, 0.42, 0.445, -0.20, 0.02, MATS.bookGreen);
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.032, 0.07, 10), MATS.ceramic);
-      cup.position.set(0.18 * sX, 0.425, 0.18); grp.add(cup);
+      lBox(-0.14, 0.08, 0.39, 0.42, -0.18, 0.04, MATS.bookBlue);
+      lBox(-0.12, 0.06, 0.42, 0.445, -0.16, 0.02, MATS.bookGreen);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.03, 0.07, 10), MATS.ceramic);
+      cup.position.set(0.14 * sX, 0.425, 0.16); grp.add(cup);
       break;
     }
     case 'lounge_chair': {
@@ -1358,28 +1436,32 @@ function buildFurnitureItemGroup(item) {
       lBox(-0.035, 0.035, 0.74, 0.82, -0.16, -0.08, MATS.frame);
       lBox(-0.18, 0.18, 0.82, 1.12, -0.22, -0.18, MATS.frame);
       lBox(-0.15, 0.15, 0.85, 1.09, -0.175, -0.17, MATS.bookBlue);
-      lBox(-0.20, 0.20, 0.75, 0.78, 0.02, 0.19, MATS.frame);
-      lBox(0.26, 0.38, 0.02, 0.46, -0.16, 0.16, MATS.frame);
-      lBox(0.29, 0.35, 0.47, 0.50, -0.08, 0.04, MATS.brass);
-      lChair(-0.56, 0, -Math.PI / 2, true);
+      lBox(-0.20, 0.20, 0.75, 0.78, 0.01, 0.17, MATS.frame);
+      lBox(0.28, 0.40, 0.02, 0.46, -0.16, 0.16, MATS.frame);
+      lBox(0.31, 0.37, 0.47, 0.50, -0.08, 0.04, MATS.brass);
+      lChair(0, 0.50, Math.PI, true);
       break;
     }
     case 'bookcase': {
-      const hw = item.w / 2, hd = item.d / 2, shelfYs = [0.03, 0.45, 0.87, 1.29, 1.71];
-      const height = 1.86;
+      const hw = item.w / 2, hd = item.d / 2, shelfYs = [0.04, 0.42, 0.80, 1.18, 1.56, 1.94];
+      const height = 2.08;
       lBox(-hw, -hw + 0.035, 0, height, -hd, hd, MATS.woodDark);
       lBox(hw - 0.035, hw, 0, height, -hd, hd, MATS.woodDark);
-      lBox(-hw + 0.035, hw - 0.035, 0, 0.035, -hd, hd, MATS.woodMed);
-      lBox(-hw + 0.035, hw - 0.035, height - 0.035, height, -hd, hd, MATS.woodMed);
+      lBox(-hw + 0.035, hw - 0.035, 0, 0.04, -hd, hd, MATS.woodMed);
+      lBox(-hw + 0.035, hw - 0.035, height - 0.04, height, -hd, hd, MATS.woodMed);
       lBox(-hw + 0.035, hw - 0.035, 0.04, height - 0.04, hd - 0.025, hd, MATS.woodLight);
-      shelfYs.forEach((sy) => lBox(-hw + 0.035, hw - 0.035, sy, sy + 0.035, -hd, hd, MATS.woodLight));
+      shelfYs.forEach((sy) => lBox(-hw + 0.035, hw - 0.035, sy, sy + 0.032, -hd, hd, MATS.woodLight));
       const bookMats = [MATS.bookBlue, MATS.sofaCushion, MATS.pillowAccent, MATS.bedBlanket, MATS.woodDark, MATS.sofaFabric];
-      shelfYs.slice(0, 4).forEach((sy, row) => {
-        for (let i = 0; i < 6; i++) {
-          const bx = -hw + 0.09 + i * 0.175;
-          const bh = 0.27 + ((i + row) % 3) * 0.035;
+      const innerW = Math.max(0.40, item.w - 0.12);
+      const bookCount = Math.max(3, Math.floor(innerW / 0.145));
+      const pitch = innerW / bookCount;
+      shelfYs.slice(0, 5).forEach((sy, row) => {
+        for (let i = 0; i < bookCount; i++) {
+          const bx = -innerW / 2 + i * pitch + 0.015;
+          const bw = Math.min(0.11, pitch - 0.025);
+          const bh = 0.24 + ((i + row) % 3) * 0.032;
           const bookMat = bookMats[(i + row) % bookMats.length];
-          lBox(bx, bx + 0.12, sy + 0.04, sy + 0.04 + bh, -hd + 0.02, hd - 0.035, bookMat);
+          lBox(bx, bx + bw, sy + 0.034, sy + 0.034 + bh, -hd + 0.02, hd - 0.03, bookMat);
         }
       });
       break;
@@ -1547,8 +1629,8 @@ function buildLabels() {
   stats.roomStats.forEach((r) => {
     const sd = r.id === 'staircase' ? archDelta('stair') : { x: 0, y: 0 };
     const bd = r.id === 'common_bath' ? archDelta('commonBath') : { x: 0, y: 0 };
-    const cx = r.id === 'staircase' ? 2.30 + sd.x : (r.x0 + r.x1) / 2 + bd.x;
-    const cy = r.id === 'staircase' ? 7.45 + sd.y : (r.y0 + r.y1) / 2 + bd.y;
+    const cx = r.id === 'staircase' ? 2.35 + sd.x : (r.x0 + r.x1) / 2 + bd.x;
+    const cy = r.id === 'staircase' ? 7.55 + sd.y : (r.y0 + r.y1) / 2 + bd.y;
     const w = houseToWorld(cx, cy);
     const el = document.createElement('div');
     el.className = 'label-pill room-label';
@@ -1842,10 +1924,10 @@ renderer.domElement.addEventListener('pointermove', (e) => {
     }
     if (draggingArchitecture) {
       const pos = layoutState.architecture[draggingArchitecture];
-      const minX = draggingArchitecture === 'stair' ? 2.30 : 2.90;
-      const maxX = draggingArchitecture === 'stair' ? 2.40 : 2.90;
-      const minY = draggingArchitecture === 'stair' ? 6.40 : 3.95;
-      const maxY = draggingArchitecture === 'stair' ? 9.65 : 4.065;
+      const minX = draggingArchitecture === 'stair' ? 2.35 : 2.90;
+      const maxX = draggingArchitecture === 'stair' ? 2.35 : 2.90;
+      const minY = draggingArchitecture === 'stair' ? 6.45 : 5.425;
+      const maxY = draggingArchitecture === 'stair' ? 6.65 : 5.60;
       pos.hx = snapVal(Math.max(minX, Math.min(maxX, hPos.hx + dragOffsetHx)));
       pos.hy = snapVal(Math.max(minY, Math.min(maxY, hPos.hy + dragOffsetHy)));
       dragDidMove = true;
