@@ -237,41 +237,54 @@ function renderFloorPlanSVG() {
     const r = rectFromHouse(hx0, hx1, hy0, hy1);
     return el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill, rx }, stairG);
   }
-  // Reversed U-stair: Flight 1 (west, 1.00 m) climbs North; Flight 2 (east, 1.10 m) climbs South above the under-stair WC.
+  // Compact stair starting behind WC (y = 6.05): 4 steps north -> turn right across split rectangular landing -> climb south over sunken WC.
   const stairD = archDelta('stair');
   const wcD = archDelta('commonBath');
   const wcCorner = rectFromHouse(2.35 + wcD.x, 3.45 + wcD.x, 4.80 + wcD.y, 6.05 + wcD.y);
   el('rect', { x: wcCorner.x, y: wcCorner.y, width: wcCorner.w, height: wcCorner.h, fill: '#cfe9f0', opacity: 0.85, stroke: '#0284c7', 'stroke-width': 1, 'stroke-dasharray': '4,3', 'data-arch-id': 'commonBath', style: state.editMode ? 'cursor:move' : '' }, svg);
-  for (let i = 0; i < 9; i++) {
-    const yy = 4.85 + i * 0.25 + stairD.y;
+  // Step-down threshold strip inside D7 onto -0.32 m sunken WC floor
+  const wcStep = rectFromHouse(2.49 + wcD.x, 3.33 + wcD.x, 4.80 + wcD.y, 4.98 + wcD.y);
+  el('rect', { x: wcStep.x, y: wcStep.y, width: wcStep.w, height: wcStep.h, fill: '#bae6fd', stroke: '#0284c7', 'stroke-width': 0.8 }, svg);
+  // Flight 1 (y = 6.05..7.05) leaving y = 4.80..6.05 beside WC completely open
+  for (let i = 0; i < 4; i++) {
+    const yy = 6.05 + i * 0.25 + stairD.y;
     sRect(1.25 + stairD.x, 2.25 + stairD.x, yy, yy + 0.25, '#f8fafc');
-    // Flight 2 above y >= 6.10 is solid; y < 6.10 passes overhead above the under-stair WC (shown dashed later).
-    if (4.85 + i * 0.25 >= 6.05) {
-      const f2r = rectFromHouse(2.35 + stairD.x, 3.45 + stairD.x, yy, yy + 0.25);
+    el('line', { x1: tx(1.25 + stairD.x), y1: ty(yy), x2: tx(2.25 + stairD.x), y2: ty(yy), stroke: '#64748b', 'stroke-width': 0.8 }, stairG);
+  }
+  el('line', { x1: tx(1.25 + stairD.x), y1: ty(7.05 + stairD.y), x2: tx(2.25 + stairD.x), y2: ty(7.05 + stairD.y), stroke: '#64748b', 'stroke-width': 0.8 }, stairG);
+  // Turn-right split rectangular landing (steps 5, 6, 7 across y = 7.05..8.05)
+  sRect(1.25 + stairD.x, 2.25 + stairD.x, 7.05 + stairD.y, 8.05 + stairD.y, '#f1f5f9');
+  sRect(2.25 + stairD.x, 3.45 + stairD.x, 7.55 + stairD.y, 8.05 + stairD.y, '#f8fafc');
+  sRect(2.35 + stairD.x, 3.45 + stairD.x, 7.05 + stairD.y, 7.55 + stairD.y, '#f8fafc');
+  // Flight 2 (y = 7.05 -> 4.80): solid steps 6.05..7.05, dashed overhead steps 4.80..6.05 above sunken WC
+  for (let i = 0; i < 9; i++) {
+    const yTop = 7.05 - i * 0.25 + stairD.y;
+    const yBot = yTop - 0.25;
+    if (yBot >= 6.04) {
+      const f2r = rectFromHouse(2.35 + stairD.x, 3.45 + stairD.x, yBot, yTop);
       el('rect', { x: f2r.x, y: f2r.y, width: f2r.w, height: f2r.h, fill: '#f8fafc', opacity: 0.72 }, stairG);
     }
-  }
-  sRect(1.25 + stairD.x, 3.45 + stairD.x, 7.10 + stairD.y, 8.05 + stairD.y, '#f1f5f9');
-  for (let i = 0; i <= 9; i++) {
-    const yy = 4.85 + i * 0.25 + stairD.y;
-    el('line', { x1: tx(1.25 + stairD.x), y1: ty(yy), x2: tx(2.25 + stairD.x), y2: ty(yy), stroke: '#64748b', 'stroke-width': 0.8 }, stairG);
-    const overhead = (4.85 + i * 0.25) < 6.05;
+    const overhead = yBot < 6.04;
     el('line', {
       x1: tx(2.35 + stairD.x),
-      y1: ty(yy),
+      y1: ty(yBot),
       x2: tx(3.45 + stairD.x),
-      y2: ty(yy),
+      y2: ty(yBot),
       stroke: '#64748b',
       'stroke-width': 0.8,
       ...(overhead ? { 'stroke-dasharray': '3,2', opacity: 0.75 } : {}),
     }, stairG);
   }
-  // Flight 1 UP arrow (North toward mid-landing) & Flight 2 arrow (South to Terrace above WC)
-  el('line', { x1: tx(1.75 + stairD.x), y1: ty(4.98 + stairD.y), x2: tx(1.75 + stairD.x), y2: ty(6.95 + stairD.y), stroke: '#0f172a', 'stroke-width': 1.3 }, stairG);
-  el('path', { d: `M ${tx(1.75 + stairD.x) - 4} ${ty(6.95 + stairD.y) + 6} L ${tx(1.75 + stairD.x)} ${ty(6.95 + stairD.y)} L ${tx(1.75 + stairD.x) + 4} ${ty(6.95 + stairD.y) + 6}`, fill: 'none', stroke: '#0f172a', 'stroke-width': 1.3 }, stairG);
-  textEl('UP', { x: tx(1.75 + stairD.x) + 5, y: ty(5.95 + stairD.y), 'font-size': 8, 'font-weight': 800, fill: '#0f172a' }, stairG);
-  el('line', { x1: tx(3.15 + stairD.x), y1: ty(7.00 + stairD.y), x2: tx(3.15 + stairD.x), y2: ty(6.18 + stairD.y), stroke: '#475569', 'stroke-width': 1.1, 'stroke-dasharray': '3,2' }, stairG);
-  el('path', { d: `M ${tx(3.15 + stairD.x) - 3.5} ${ty(6.18 + stairD.y) - 5} L ${tx(3.15 + stairD.x)} ${ty(6.18 + stairD.y)} L ${tx(3.15 + stairD.x) + 3.5} ${ty(6.18 + stairD.y) - 5}`, fill: 'none', stroke: '#475569', 'stroke-width': 1.1 }, stairG);
+  // Directional UP path: Start behind WC -> North -> Turn Right -> South over WC
+  el('path', {
+    d: `M ${tx(1.75 + stairD.x)} ${ty(6.12 + stairD.y)} L ${tx(1.75 + stairD.x)} ${ty(7.78 + stairD.y)} L ${tx(2.90 + stairD.x)} ${ty(7.78 + stairD.y)} L ${tx(2.90 + stairD.x)} ${ty(6.20 + stairD.y)}`,
+    fill: 'none', stroke: '#0f172a', 'stroke-width': 1.3,
+  }, stairG);
+  el('path', {
+    d: `M ${tx(2.90 + stairD.x) - 3.5} ${ty(6.20 + stairD.y) - 5} L ${tx(2.90 + stairD.x)} ${ty(6.20 + stairD.y)} L ${tx(2.90 + stairD.x) + 3.5} ${ty(6.20 + stairD.y) - 5}`,
+    fill: 'none', stroke: '#0f172a', 'stroke-width': 1.3,
+  }, stairG);
+  textEl('UP', { x: tx(1.75 + stairD.x) + 5, y: ty(6.65 + stairD.y), 'font-size': 8, 'font-weight': 800, fill: '#0f172a' }, stairG);
   stairG.setAttribute('data-arch-id', 'stair');
   stairG.setAttribute('style', state.editMode ? 'cursor:move' : '');
   const walkRoute = rectFromHouse(0.30, 1.25, 4.80, 8.05);

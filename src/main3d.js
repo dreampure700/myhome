@@ -598,9 +598,21 @@ function buildHouse() {
 
   const P = HOUSE.plinthHeightM;
   const WH = HOUSE.wallHeightM;
+  const cbDelta = archDelta('commonBath');
+  const cbDrop = 0.32;
+  const cbX0 = 2.35 + cbDelta.x, cbX1 = 3.45 + cbDelta.x;
+  const cbY0 = 4.80 + cbDelta.y, cbY1 = 6.05 + cbDelta.y;
 
-  // Main Plinth
-  addHouseBox(houseGroup, -3.65, 3.65, 0.0, 14.50, 0.0, P, MATS.plinth);
+  // Main Plinth carved around the sunken under-stair Common WC pit (-0.32 m)
+  [
+    [-3.65, 3.65, 0.0, cbY0],
+    [-3.65, 3.65, cbY1, 14.50],
+    [-3.65, cbX0, cbY0, cbY1],
+    [cbX1, 3.65, cbY0, cbY1],
+  ].forEach(([x0, x1, y0, y1]) => {
+    addHouseBox(houseGroup, x0, x1, y0, y1, 0.0, P, MATS.plinth);
+  });
+  addHouseBox(houseGroup, cbX0, cbX1, cbY0, cbY1, 0.0, P - cbDrop, MATS.plinth);
   // Porch Plinth
   addHouseBox(houseGroup, PORCH.x0, PORCH.x1, PORCH.y0, PORCH.y1, 0.0, P - 0.04, MATS.plinth);
   // Porch Steps (3 steps leading South onto driveway)
@@ -631,10 +643,16 @@ function buildHouse() {
       fMat.map.needsUpdate = true;
       fMat.map.repeat.set((r.x1 - r.x0) / 1.8, (r.y1 - r.y0) / 1.8);
     }
-    const floorBase = P;
+    const isSunkenBath = r.id === 'common_bath';
+    const floorBase = isSunkenBath ? P - cbDrop : P;
     const floor = addHouseBox(houseGroup, r.x0, r.x1, r.y0, r.y1, floorBase, floorBase + 0.02, fMat, false, true);
     floor.userData = { roomId: r.id, baseColor: fMat.color.getHex() };
     clickableFloors.push(floor);
+    if (isSunkenBath) {
+      // Interior step-down inside D7 threshold plus tiled east plinth face down to sunken floor level
+      addHouseBox(houseGroup, r.x0 + 0.14, r.x1 - 0.12, r.y0, r.y0 + 0.20, floorBase + 0.02, P - cbDrop / 2, MATS.woodMed, false, true);
+      addHouseBox(houseGroup, r.x1 - 0.015, r.x1, r.y0, r.y1, floorBase + 0.02, P, MATS.intWall, false, true);
+    }
   });
   // Subtle floor band shows the continuous west-side walking route around the stair.
   addHouseBox(houseGroup, 0.30, 1.25, 4.80, 8.05, P + 0.021, P + 0.025, MATS.walkway, false, false);
@@ -715,13 +733,14 @@ function buildHouse() {
       }
     }
 
+    const wBot = wall.id.startsWith('cbath_') ? -cbDrop : 0;
     openings.forEach((op) => {
-      emitSpan(cursor, op.start, 0, wHeight);
-      if (op.sill > 0.01) emitSpan(op.start, op.end, 0, op.sill);
+      emitSpan(cursor, op.start, wBot, wHeight);
+      if (op.sill > wBot + 0.01) emitSpan(op.start, op.end, wBot, op.sill);
       if (op.top < wHeight - 0.01) emitSpan(op.start, op.end, op.top, wHeight);
       cursor = op.end;
     });
-    emitSpan(cursor, wallEnd, 0, wHeight);
+    emitSpan(cursor, wallEnd, wBot, wHeight);
   });
 
   // Doors (frame + slightly ajar leaf + handle)
@@ -849,29 +868,36 @@ function buildHouse() {
     clickableOpeningMeshes.push(mesh);
   });
 
-  // Reversed U-shaped stair: Flight 1 (west, 1.00 m) climbs North; Flight 2 (east, 1.10 m) climbs South above the under-stair WC.
+  // Compact stair starting behind the WC (y = 6.05): 4 steps north, turn right across rectangular landing steps, then climb south OVER the sunken WC.
   const stairP = P + 0.02;
   const stairDelta = archDelta('stair');
   const stepRun = 0.25;
-  const rise = HOUSE.wallHeightM / 18;
-  for (let i = 0; i < 9; i++) {
-    const y0 = 4.85 + i * stepRun + stairDelta.y;
+  const rise = HOUSE.wallHeightM / 17;
+  // Flight 1 (west, 1.00 m): 4 steps from y = 6.05 to 7.05 (leaves y = 4.80..6.05 beside WC open!)
+  for (let i = 0; i < 4; i++) {
+    const y0 = 6.05 + i * stepRun + stairDelta.y;
     const h = (i + 1) * rise;
     addHouseBox(houseGroup, 1.25 + stairDelta.x, 2.25 + stairDelta.x, y0, y0 + stepRun, stairP + h - rise, stairP + h, MATS.woodMed);
-    const y1 = 7.10 - i * stepRun + stairDelta.y;
-    const h2 = (10 + i) * rise;
+  }
+  // Turn-right split rectangular landing (steps 5, 6, 7 across y = 7.05..8.05)
+  addHouseBox(houseGroup, 1.25 + stairDelta.x, 2.25 + stairDelta.x, 7.05 + stairDelta.y, 8.05 + stairDelta.y, stairP + 5 * rise - 0.14, stairP + 5 * rise, MATS.woodMed);
+  addHouseBox(houseGroup, 2.25 + stairDelta.x, 3.45 + stairDelta.x, 7.55 + stairDelta.y, 8.05 + stairDelta.y, stairP + 6 * rise - rise, stairP + 6 * rise, MATS.woodMed);
+  addHouseBox(houseGroup, 2.35 + stairDelta.x, 3.45 + stairDelta.x, 7.05 + stairDelta.y, 7.55 + stairDelta.y, stairP + 7 * rise - rise, stairP + 7 * rise, MATS.woodMed);
+  // Flight 2 (east, 1.10 m): 9 treads from y = 7.05 down to 4.80 directly over the sunken Common WC, rising to terrace slab at step 17
+  for (let i = 0; i < 9; i++) {
+    const y1 = 7.05 - i * stepRun + stairDelta.y;
+    const h2 = (8 + i) * rise;
     addHouseBox(houseGroup, 2.35 + stairDelta.x, 3.45 + stairDelta.x, y1 - stepRun, y1, stairP + h2 - rise, stairP + h2, MATS.woodMed);
   }
-  addHouseBox(houseGroup, 1.25 + stairDelta.x, 3.45 + stairDelta.x, 7.10 + stairDelta.y, 8.05 + stairDelta.y, stairP + 9 * rise - 0.10, stairP + 9 * rise, MATS.woodMed);
-  // Sloped waist slab soffit beneath Flight 2 encloses the under-stair Common WC ceiling cleanly.
+  // Sloped waist slab soffit beneath Flight 2 encloses the sunken under-stair Common WC ceiling cleanly.
   {
-    const a = houseToWorld(2.90 + stairDelta.x, 7.10 + stairDelta.y);
-    const b = houseToWorld(2.90 + stairDelta.x, 4.85 + stairDelta.y);
+    const a = houseToWorld(2.90 + stairDelta.x, 7.05 + stairDelta.y);
+    const b = houseToWorld(2.90 + stairDelta.x, 4.80 + stairDelta.y);
     const dz = b.z - a.z;
-    const dy = 9 * rise;
+    const dy = 10 * rise;
     const len = Math.hypot(dz, dy);
     const soffit = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.10, len), MATS.intWall);
-    soffit.position.set((a.x + b.x) / 2, stairP + 13.5 * rise - 0.085, (a.z + b.z) / 2);
+    soffit.position.set((a.x + b.x) / 2, stairP + 12 * rise - 0.085, (a.z + b.z) / 2);
     soffit.rotation.x = -Math.atan2(dy, dz);
     soffit.castShadow = true;
     soffit.receiveShadow = true;
@@ -896,15 +922,15 @@ function buildHouse() {
       houseGroup.add(post);
     });
   }
-  addStairRail(1.25 + stairDelta.x, 4.90 + stairDelta.y, 7.05 + stairDelta.y, 0.92, 2.47);
-  addStairRail(2.25 + stairDelta.x, 4.90 + stairDelta.y, 7.05 + stairDelta.y, 0.92, 2.47);
-  addStairRail(2.35 + stairDelta.x, 7.05 + stairDelta.y, 4.90 + stairDelta.y, 2.47, 4.02);
-  addStairRail(3.40 + stairDelta.x, 7.05 + stairDelta.y, 4.90 + stairDelta.y, 2.47, 4.02);
+  addStairRail(1.25 + stairDelta.x, 6.08 + stairDelta.y, 7.05 + stairDelta.y, 0.92, 1.65);
+  addStairRail(2.25 + stairDelta.x, 6.08 + stairDelta.y, 7.05 + stairDelta.y, 0.92, 1.65);
+  addStairRail(2.35 + stairDelta.x, 7.05 + stairDelta.y, 4.85 + stairDelta.y, 2.18, 4.00);
+  addStairRail(3.40 + stairDelta.x, 7.05 + stairDelta.y, 4.85 + stairDelta.y, 2.18, 4.00);
 
   const archHitMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
   const bathDelta = archDelta('commonBath');
   [
-    { id: 'stair', x0: 1.25 + stairDelta.x, x1: 3.45 + stairDelta.x, y0: 4.85 + stairDelta.y, y1: 8.05 + stairDelta.y },
+    { id: 'stair', x0: 1.25 + stairDelta.x, x1: 3.45 + stairDelta.x, y0: 4.80 + stairDelta.y, y1: 8.05 + stairDelta.y },
     { id: 'commonBath', x0: 2.25 + bathDelta.x, x1: 3.45 + bathDelta.x, y0: 4.68 + bathDelta.y, y1: 6.15 + bathDelta.y },
   ].forEach((hit) => {
     const p0 = houseToWorld(hit.x0, hit.y0), p1 = houseToWorld(hit.x1, hit.y1);
@@ -1585,7 +1611,9 @@ function buildFurnitureItemGroup(item) {
 
   const bathDelta = item.id === 'f_cbath_wc' || item.id === 'f_cbath_tap' ? archDelta('commonBath') : { x: 0, y: 0 };
   const w = houseToWorld(item.hx + bathDelta.x, item.hy + bathDelta.y);
-  const baseY = item.type === 'lounge_chair' && item.hy < 0 ? HOUSE.plinthHeightM - 0.02 : HOUSE.plinthHeightM + 0.02;
+  const baseY = item.id === 'f_cbath_wc' || item.id === 'f_cbath_tap'
+    ? HOUSE.plinthHeightM - 0.30
+    : item.type === 'lounge_chair' && item.hy < 0 ? HOUSE.plinthHeightM - 0.02 : HOUSE.plinthHeightM + 0.02;
   grp.position.set(w.x, baseY, w.z);
   grp.rotation.y = THREE.MathUtils.degToRad((state.mirrorX ? 1 : -1) * (item.rotDeg || 0));
   grp.userData.furnitureId = item.id;
@@ -1840,7 +1868,9 @@ function applyItemTransform(item) {
   if (grp) {
     const bathDelta = item.id === 'f_cbath_wc' || item.id === 'f_cbath_tap' ? archDelta('commonBath') : { x: 0, y: 0 };
     const w = houseToWorld(item.hx + bathDelta.x, item.hy + bathDelta.y);
-    const baseY = item.type === 'lounge_chair' && item.hy < 0 ? HOUSE.plinthHeightM - 0.02 : HOUSE.plinthHeightM + 0.02;
+    const baseY = item.id === 'f_cbath_wc' || item.id === 'f_cbath_tap'
+    ? HOUSE.plinthHeightM - 0.30
+    : item.type === 'lounge_chair' && item.hy < 0 ? HOUSE.plinthHeightM - 0.02 : HOUSE.plinthHeightM + 0.02;
     grp.position.set(w.x, baseY, w.z);
     grp.rotation.y = THREE.MathUtils.degToRad((state.mirrorX ? 1 : -1) * (item.rotDeg || 0));
   }

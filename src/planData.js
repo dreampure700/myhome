@@ -66,12 +66,12 @@ export const ROOMS = [
     areaOverrideSqM: 8.86,
     color: '#ebe4d6',
     floorType: 'tile_warm',
-    notes: 'Compact reversed U-shaped stair: west flight (1.00 m) rises north from the living passage to the mid-landing, and east flight (1.10 m) climbs south above the under-stair guest WC to the open terrace.',
+    notes: 'Compact stair starting halfway at the back of the WC (y = 6.05 m): rises 4 steps north to the split landing, turns right across wide rectangular steps, and climbs south directly above the sunken common WC to the open terrace.',
   },
   {
     id: 'common_bath',
-    name: 'Under-Stair Common Indian WC',
-    shortName: 'Under-Stair WC',
+    name: 'Sunken Under-Stair Common WC',
+    shortName: 'Under-Stair WC (-0.32m)',
     wing: 'public',
     x0: 2.35,
     x1: 3.45,
@@ -79,7 +79,7 @@ export const ROOMS = [
     y1: 6.05,
     color: '#cfe9f0',
     floorType: 'tile_bath',
-    notes: 'Compact 1.10 × 1.25 m guest WC tucked completely beneath the upper east stair flight (2.24–2.96 m ceiling height). Accessed from the NE living corner via D7 with Indian squat pan, rear tap, and high privacy window W16.',
+    notes: 'Compact 1.10 × 1.25 m guest WC with floor sunken 0.32 m below plinth level (step down inside D7), providing 2.22–3.31 m clear standing height beneath the upper east stair flight while keeping the WC footprint untouched.',
   },
   {
     id: 'dining',
@@ -214,8 +214,8 @@ export const PORCH = {
 export const TERRACE_OPENING = {
   x0: 1.25,
   x1: 3.45,
-  y0: 4.85,
-  y1: 7.85,
+  y0: 4.80,
+  y1: 7.90,
 };
 
 // Wall segments in house-local coordinates (each rect: x0, y0, x1, y1, height?)
@@ -414,7 +414,7 @@ export const WINDOWS = [
   { id: 'W8', label: 'W8 (Bath 3)', wallId: 'ext_north', orientation: 'H', x0: -1.25, x1: -0.35, y: 14.40, sill: 1.40, height: 0.70 },
   { id: 'V1', label: 'V1', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 4.70, y1: 5.30, sill: 1.75, height: 0.48 },
   { id: 'V2', label: 'V2 (Laundry Vent)', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 13.05, y1: 13.85, sill: 1.45, height: 0.65 },
-  { id: 'W16', label: 'W16 (Under-Stair WC High Window)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 5.05, y1: 5.65, sill: 1.62, height: 0.48 },
+  { id: 'W16', label: 'W16 (Under-Stair WC High Window)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 5.05, y1: 5.65, sill: 1.32, height: 0.48 },
 ];
 
 export function computeAreaStats() {
