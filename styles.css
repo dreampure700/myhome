@@ -525,6 +525,11 @@ html, body {
 .btn-2d-sm:hover {
   background: #f8fafc;
 }
+.btn-2d-sm.active {
+  background: #2563eb;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
 .btn-2d-sm.danger {
   color: #b91c1c;
   border-color: #fca5a5;

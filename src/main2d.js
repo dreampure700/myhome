@@ -299,14 +299,15 @@ function renderFloorPlanSVG() {
   el('rect', { x: toR.x, y: toR.y, width: toR.w, height: toR.h, fill: 'none', stroke: '#d97706', 'stroke-width': 1.5, 'stroke-dasharray': '5,3' }, stairG);
 
   const furnLayer = el('g', { id: 'furn-2d-layer' }, svg);
-  const sX = state.mirrorX ? -1 : 1;
+  const rotSign = state.mirrorX ? -1 : 1;
 
   function drawItem2D(item) {
     const isSel = state.editMode && state.selectedFurnitureId === item.id;
+    const sX = rotSign * (item.flipX ? -1 : 1);
     const bathDelta = ['f_cbath_wc', 'f_cbath_tap'].includes(item.id) ? archDelta('commonBath') : { x: 0, y: 0 };
     const g = el('g', {
       'data-fid': item.id,
-      transform: `translate(${tx(item.hx + bathDelta.x)}, ${ty(item.hy + bathDelta.y)}) rotate(${(item.rotDeg || 0) * sX})`,
+      transform: `translate(${tx(item.hx + bathDelta.x)}, ${ty(item.hy + bathDelta.y)}) rotate(${(item.rotDeg || 0) * rotSign})`,
       style: state.editMode ? 'cursor: move;' : '',
       class: isSel ? 'svg-item-selected' : '',
     }, furnLayer);
@@ -1022,9 +1023,11 @@ function renderTables() {
 
 function updateSel2DLabel() {
   const lbl = document.getElementById('sel-2d-name');
-  if (!lbl) return;
+  const flipBtn = document.getElementById('btn-2d-flip');
   const item = layoutState.furniture.find((f) => f.id === state.selectedFurnitureId);
-  lbl.textContent = item ? `${item.name} (${item.hx.toFixed(2)}m, ${item.hy.toFixed(2)}m • ${item.rotDeg || 0}°)` : 'No item selected';
+  if (flipBtn) flipBtn.classList.toggle('active', Boolean(item?.flipX));
+  if (!lbl) return;
+  lbl.textContent = item ? `${item.name} (${item.hx.toFixed(2)}m, ${item.hy.toFixed(2)}m • ${item.rotDeg || 0}°${item.flipX ? ' • Flipped' : ''})` : 'No item selected';
 }
 
 function svgClientToCoords(svgEl, clientX, clientY) {
@@ -1138,7 +1141,7 @@ function attach2DDragHandlers() {
       dragItem.hx = Math.round(Math.max(-4.0, Math.min(4.0, origHx + dxM)) * 10) / 10;
       dragItem.hy = Math.round(Math.max(-2.0, Math.min(15.0, origHy + dyM)) * 10) / 10;
       const g = floorSvg.querySelector(`[data-fid="${dragItem.id}"]`);
-      if (g) g.setAttribute('transform', `translate(${tx(dragItem.hx)}, ${ty(dragItem.hy)}) rotate(${(dragItem.rotDeg || 0) * sX})`);
+      if (g) g.setAttribute('transform', `translate(${tx(dragItem.hx)}, ${ty(dragItem.hy)}) rotate(${(dragItem.rotDeg || 0) * (state.mirrorX ? -1 : 1)})`);
       updateSel2DLabel();
     });
 
@@ -1293,6 +1296,14 @@ document.getElementById('btn-2d-rot').addEventListener('click', () => {
   const item = layoutState.furniture.find((f) => f.id === state.selectedFurnitureId);
   if (!item) return;
   item.rotDeg = ((item.rotDeg || 0) + 90) % 360;
+  saveLayoutState(layoutState, currentPlanId);
+  renderAll();
+});
+
+document.getElementById('btn-2d-flip')?.addEventListener('click', () => {
+  const item = layoutState.furniture.find((f) => f.id === state.selectedFurnitureId);
+  if (!item) return;
+  item.flipX = !item.flipX;
   saveLayoutState(layoutState, currentPlanId);
   renderAll();
 });

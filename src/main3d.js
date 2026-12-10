@@ -1046,7 +1046,7 @@ scene.add(selectionBoxHelper);
 
 function buildFurnitureItemGroup(item) {
   const grp = new THREE.Group();
-  const sX = state.mirrorX ? -1 : 1;
+  const sX = (state.mirrorX ? -1 : 1) * (item.flipX ? -1 : 1);
 
   // Local box helper centered at (0,0) in (lx, y, lz) where +lx = East, -lz = North (+hy)
   function lBox(lx0, lx1, ly0, ly1, lz0, lz1, mat) {
@@ -1879,6 +1879,7 @@ let dragDidMove = false;
 const inspectorEl = document.getElementById('item-inspector');
 const iiTitle = document.getElementById('ii-title');
 const iiCoords = document.getElementById('ii-coords');
+const iiFlipBtn = document.getElementById('ii-flip');
 const editPanelEl = document.getElementById('edit-panel');
 const btnEditMode = document.getElementById('btn-edit-mode');
 const hudHintEl = document.getElementById('hud-hint');
@@ -1900,7 +1901,8 @@ function updateInspectorUI() {
   }
   roomCard.classList.add('hidden');
   iiTitle.textContent = item.name;
-  iiCoords.textContent = `X: ${fmtSignedLength(item.hx)}, Y: ${fmtSignedLength(item.hy)} • Rot: ${item.rotDeg || 0}°`;
+  iiCoords.textContent = `X: ${fmtSignedLength(item.hx)}, Y: ${fmtSignedLength(item.hy)} • Rot: ${item.rotDeg || 0}°${item.flipX ? ' • Flipped' : ''}`;
+  if (iiFlipBtn) iiFlipBtn.classList.toggle('active', Boolean(item.flipX));
   inspectorEl.classList.remove('hidden');
   const grp = furnitureGroupsById.get(item.id);
   if (grp) {
@@ -2213,7 +2215,7 @@ function setEditMode(on) {
   renderer.domElement.style.cursor = on ? 'crosshair' : 'grab';
   if (on) {
     roomCard.classList.add('hidden');
-    hudHintEl.textContent = 'Edit Mode: Drag furniture, staircase, common bathroom, doors or windows • R rotates furniture';
+    hudHintEl.textContent = 'Edit Mode: Drag furniture, staircase, common bathroom, doors or windows • R rotates • F flips';
     syncHouseSlidersUI();
   } else {
     state.selectedFurnitureId = null;
@@ -2235,9 +2237,19 @@ function rotateSelected(deltaDeg) {
   applyItemTransform(item);
   saveLayoutState(layoutState, currentPlanId);
 }
+function flipSelected() {
+  const item = getSelectedItem();
+  if (!item) return;
+  pushUndo();
+  item.flipX = !item.flipX;
+  saveLayoutState(layoutState, currentPlanId);
+  buildFurniture();
+  selectFurniture(item.id);
+}
 document.getElementById('ii-rot-l').addEventListener('click', () => rotateSelected(-45));
 document.getElementById('ii-rot-r').addEventListener('click', () => rotateSelected(45));
 document.getElementById('ii-rot-90').addEventListener('click', () => rotateSelected(90));
+if (iiFlipBtn) iiFlipBtn.addEventListener('click', flipSelected);
 
 document.querySelectorAll('[data-nudge]').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -2281,6 +2293,9 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'r' || e.key === 'R') {
     e.preventDefault();
     rotateSelected(90);
+  } else if (e.key === 'f' || e.key === 'F') {
+    e.preventDefault();
+    flipSelected();
   } else if (e.key === 'Delete' || e.key === 'Backspace') {
     e.preventDefault();
     document.getElementById('ii-del').click();
