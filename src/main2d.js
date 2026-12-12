@@ -1,8 +1,10 @@
 import {
-  PLOT, HOUSE, PORCH, TERRACE_OPENING,
+  PLOT, HOUSE, PORCH, TERRACE_OPENING, SPIRAL_STAIR,
   DEFAULT_ARCHITECTURE, getPlotHalfWidthAtY, loadLayoutState, saveLayoutState, resetLayoutState,
   computeAreaStats, fmtFeetInches, getActivePlanId, setActivePlanId, getPlanSpec,
 } from './planData.js';
+import { PLAN3_UPPER_FLOOR, getStructuralGrid } from './structureData.js';
+import { WALL_THICKNESS_IN, WALL_THICKNESS_M } from './wallGeometry.js';
 import { initPWA } from './pwa.js';
 
 initPWA('btn-install-2d');
@@ -100,6 +102,7 @@ const state = {
   unitMode: getInitialUnitMode(), // 'both' | 'ft' | 'm'
   editMode: false,
   selectedFurnitureId: null,
+  drawingMode: 'ground', // 'ground' | 'upper' | 'structure'
 };
 
 function fmtLen(m) {
@@ -156,6 +159,117 @@ function rectFromHouse(hx0, hx1, hy0, hy1) {
   };
 }
 
+function createDrawingSvg() {
+  const host = document.getElementById('floorplan-host');
+  host.innerHTML = '';
+  const vbX = -320, vbY = -890, vbW = 640, vbH = 1090;
+  const svg = el('svg', { id: 'floorplan-svg', viewBox: `${vbX} ${vbY} ${vbW} ${vbH}`, xmlns: NS }, host);
+  const defs = el('defs', {}, svg);
+  const pat = el('pattern', { id: 'grid2d', width: S, height: S, patternUnits: 'userSpaceOnUse' }, defs);
+  el('path', { d: `M ${S} 0 L 0 0 0 ${S}`, fill: 'none', stroke: '#eef2f6', 'stroke-width': 1 }, pat);
+  el('rect', { x: vbX, y: vbY, width: vbW, height: vbH, fill: 'url(#grid2d)' }, svg);
+  return svg;
+}
+
+function renderPlan3UpperFloorSVG() {
+  const svg = createDrawingSvg();
+  const plan = PLAN3_UPPER_FLOOR;
+  plan.rooms.forEach((room) => {
+    const r = rectFromHouse(room.x0, room.x1, room.y0, room.y1);
+    el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: room.color, opacity: 0.76, stroke: '#94a3b8', 'stroke-width': 0.8 }, svg);
+    const labelX = tx((room.x0 + room.x1) / 2), labelY = ty((room.y0 + room.y1) / 2);
+    textEl(room.name, { x: labelX, y: labelY - 3, 'font-size': room.id.startsWith('upper_bath') ? 7.2 : 8.5, 'font-weight': 800, fill: '#334155', 'text-anchor': 'middle' }, svg);
+    if (room.areaM2) textEl(`${room.x1 - room.x0 > 0 ? (room.x1 - room.x0).toFixed(2) : ''} × ${(room.y1 - room.y0).toFixed(2)} m • ${room.areaM2.toFixed(2)} m²`, { x: labelX, y: labelY + 10, 'font-size': 6.4, 'font-weight': 600, fill: '#475569', 'text-anchor': 'middle' }, svg);
+  });
+  plan.walls.forEach((wall) => {
+    const r = rectFromHouse(wall.x0, wall.x1, wall.y0, wall.y1);
+    el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: wall.exterior ? '#334155' : '#64748b', stroke: '#334155', 'stroke-width': 0.65 }, svg);
+  });
+  plan.doors.forEach((door) => {
+    if (door.orientation === 'H') {
+      const r = rectFromHouse(door.x0, door.x1, door.y - 0.065, door.y + 0.065);
+      el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: '#ffffff', stroke: '#92400e', 'stroke-width': 1.1 }, svg);
+    } else {
+      const r = rectFromHouse(door.x - 0.08, door.x + 0.08, door.y0, door.y1);
+      el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: '#ffffff', stroke: '#92400e', 'stroke-width': 1.1 }, svg);
+    }
+    textEl(door.id, { x: door.orientation === 'H' ? tx((door.x0 + door.x1) / 2) : tx(door.x) + 8, y: door.orientation === 'H' ? ty(door.y) + 12 : ty((door.y0 + door.y1) / 2), 'font-size': 6.2, 'font-weight': 700, fill: '#92400e', 'text-anchor': 'middle' }, svg);
+  });
+  plan.windows.forEach((win) => {
+    const r = win.orientation === 'H'
+      ? rectFromHouse(win.x0, win.x1, win.y - 0.08, win.y + 0.08)
+      : rectFromHouse(win.x - 0.08, win.x + 0.08, win.y0, win.y1);
+    el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: '#bae6fd', stroke: '#0284c7', 'stroke-width': 1.2 }, svg);
+    textEl(win.id, { x: win.orientation === 'H' ? r.x + r.w / 2 : r.x - 8, y: win.orientation === 'H' ? r.y - 5 : r.y + r.h / 2, 'font-size': 6.2, 'font-weight': 700, fill: '#0369a1', 'text-anchor': 'middle' }, svg);
+  });
+  plan.beds.forEach((bed) => {
+    const r = rectFromHouse(bed.x0, bed.x1, bed.y0, bed.y1);
+    el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 3, fill: '#d6b58d', stroke: '#7c5b3e', 'stroke-width': 1.1 }, svg);
+    const pillow = rectFromHouse(bed.x0 + 0.12, bed.x1 - 0.12, bed.y0 + 0.12, bed.y0 + 0.50);
+    el('rect', { x: pillow.x, y: pillow.y, width: pillow.w, height: pillow.h, rx: 3, fill: '#fffdf7', stroke: '#94a3b8', 'stroke-width': 0.7 }, svg);
+    textEl('QUEEN 2.05 × 1.62 m', { x: r.x + r.w / 2, y: r.y + r.h / 2 + 3, 'font-size': 6.3, 'font-weight': 700, fill: '#5b4635', 'text-anchor': 'middle' }, svg);
+  });
+  plan.fixtures.forEach((fixture) => {
+    const r = rectFromHouse(fixture.x0, fixture.x1, fixture.y0, fixture.y1);
+    el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: fixture.type === 'wc' ? 8 : 2, fill: '#f8fafc', stroke: '#64748b', 'stroke-width': 0.9 }, svg);
+    if (fixture.type === 'sink') el('ellipse', { cx: r.x + r.w / 2, cy: r.y + r.h / 2, rx: r.w * 0.25, ry: r.h * 0.28, fill: '#dbeafe', stroke: '#64748b', 'stroke-width': 0.6 }, svg);
+  });
+  const opening = rectFromHouse(plan.stairOpening.x0, plan.stairOpening.x1, plan.stairOpening.y0, plan.stairOpening.y1);
+  el('rect', { x: opening.x, y: opening.y, width: opening.w, height: opening.h, fill: '#fff7ed', stroke: '#ea580c', 'stroke-width': 1.5, 'stroke-dasharray': '6,3' }, svg);
+  textEl('STAIR VOID / OPENING', { x: opening.x + opening.w / 2, y: opening.y + opening.h / 2, 'font-size': 8, 'font-weight': 800, fill: '#c2410c', 'text-anchor': 'middle' }, svg);
+  const stack = rectFromHouse(plan.wetStack.x0, plan.wetStack.x1, plan.wetStack.y0, plan.wetStack.y1);
+  el('rect', { x: stack.x, y: stack.y, width: stack.w, height: stack.h, fill: '#fef3c7', stroke: '#b45309', 'stroke-width': 1 }, svg);
+  textEl('SVP', { x: stack.x + stack.w / 2, y: stack.y + stack.h / 2 + 2, 'font-size': 6, 'font-weight': 800, fill: '#92400e', 'text-anchor': 'middle' }, svg);
+  const vent = rectFromHouse(plan.bath2Vent.x0, plan.bath2Vent.x1, plan.bath2Vent.y0, plan.bath2Vent.y1);
+  el('rect', { x: vent.x, y: vent.y, width: vent.w, height: vent.h, fill: '#cffafe', stroke: '#0e7490', 'stroke-width': 1, 'stroke-dasharray': '3,2' }, svg);
+  textEl('DUCT', { x: vent.x + vent.w / 2, y: vent.y + vent.h / 2 + 2, 'font-size': 5.8, 'font-weight': 800, fill: '#0e7490', 'text-anchor': 'middle' }, svg);
+  drawDimLine(svg, tx(-3.65), ty(0), tx(3.65), ty(0), fmtLen(7.30), 14, false);
+  drawDimLine(svg, tx(-3.85), ty(0), tx(-3.85), ty(12.60), fmtLen(12.60), -13, true);
+  textEl('PLAN 3 · FIRST FLOOR • 3 EQUAL BEDROOMS + 3 EQUAL ENSUITES', { x: 0, y: -845, 'font-size': 11, 'font-weight': 800, fill: '#0f172a', 'text-anchor': 'middle' }, svg);
+  textEl('Baths 1–2 stack over ground-floor baths; Bath 3 has a dedicated vertical soil/vent riser.', { x: 0, y: 186, 'font-size': 7.6, 'font-weight': 700, fill: '#475569', 'text-anchor': 'middle' }, svg);
+}
+
+function renderStructuralPlanSVG() {
+  const svg = createDrawingSvg();
+  const length = activePlan.houseLengthM || HOUSE.lengthM;
+  const grid = getStructuralGrid(currentPlanId, length);
+  const op = grid.stairOpening;
+  const outer = rectFromHouse(-3.65, 3.65, 0, length);
+  el('rect', { x: outer.x, y: outer.y, width: outer.w, height: outer.h, fill: '#f8fafc', stroke: '#334155', 'stroke-width': 2 }, svg);
+  grid.xAxes.forEach((axis) => {
+    el('line', { x1: tx(axis.x), y1: ty(0), x2: tx(axis.x), y2: ty(length), stroke: '#2563eb', 'stroke-width': 2.2, opacity: 0.82 }, svg);
+    textEl(axis.label, { x: tx(axis.x), y: ty(length) - 13, 'font-size': 9, 'font-weight': 800, fill: '#1d4ed8', 'text-anchor': 'middle' }, svg);
+  });
+  grid.yAxes.forEach((axis) => {
+    const insideOpening = axis.y > op.y0 && axis.y < op.y1;
+    if (insideOpening) {
+      el('line', { x1: tx(-3.65), y1: ty(axis.y), x2: tx(op.x0), y2: ty(axis.y), stroke: '#2563eb', 'stroke-width': 2.2, opacity: 0.82 }, svg);
+      el('line', { x1: tx(op.x1), y1: ty(axis.y), x2: tx(3.65), y2: ty(axis.y), stroke: '#2563eb', 'stroke-width': 2.2, opacity: 0.82 }, svg);
+      el('line', { x1: tx(op.x0), y1: ty(axis.y), x2: tx(op.x1), y2: ty(axis.y), stroke: '#2563eb', 'stroke-width': 1.2, 'stroke-dasharray': '4,4', opacity: 0.55 }, svg);
+    } else {
+      el('line', { x1: tx(-3.65), y1: ty(axis.y), x2: tx(3.65), y2: ty(axis.y), stroke: '#2563eb', 'stroke-width': 2.2, opacity: 0.82 }, svg);
+    }
+    textEl(axis.label, { x: tx(-3.65) - 15, y: ty(axis.y) + 3, 'font-size': 8, 'font-weight': 800, fill: '#1d4ed8', 'text-anchor': 'middle' }, svg);
+  });
+  let colNumber = 1;
+  grid.xAxes.forEach((xAxis) => grid.yAxes.forEach((yAxis) => {
+    const cx = tx(xAxis.x), cy = ty(yAxis.y);
+    el('circle', { cx, cy, r: 7, fill: '#0f172a', stroke: '#ffffff', 'stroke-width': 1.5 }, svg);
+    textEl(`C${String(colNumber++).padStart(2, '0')}`, { x: cx + 9, y: cy - 7, 'font-size': 5.8, 'font-weight': 800, fill: '#0f172a' }, svg);
+  }));
+  const r = rectFromHouse(op.x0, op.x1, op.y0, op.y1);
+  el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: '#fff7ed', stroke: '#ea580c', 'stroke-width': 2.3, 'stroke-dasharray': '7,3' }, svg);
+  textEl('STAIR OPENING • TRIM BEAMS', { x: r.x + r.w / 2, y: r.y + r.h / 2, 'font-size': 7.5, 'font-weight': 800, fill: '#c2410c', 'text-anchor': 'middle' }, svg);
+  textEl('STRUCTURAL GRID • COLUMN NODES + CONTINUOUS BEAM LINES', { x: 0, y: -845, 'font-size': 10, 'font-weight': 800, fill: '#0f172a', 'text-anchor': 'middle' }, svg);
+  drawDimLine(svg, tx(-3.65), ty(-0.25), tx(3.65), ty(-0.25), fmtLen(7.30), 14, false);
+  drawDimLine(svg, tx(-3.92), ty(0), tx(-3.92), ty(length), fmtLen(length), -13, true);
+  const legend = currentPlanId === 'plan3'
+    ? 'Plan 3 grid continues through ground and first floor; add trim beams around the stairwell opening.'
+    : 'Plan 1/2 grid indicates the ground-floor frame and terrace-level beam lines.';
+  textEl(legend, { x: 0, y: 164, 'font-size': 7.4, 'font-weight': 700, fill: '#334155', 'text-anchor': 'middle' }, svg);
+  textEl('PRELIMINARY GRID ONLY • Sections, reinforcement, footing sizes and soil capacity require a licensed structural engineer.', { x: 0, y: 183, 'font-size': 7.1, 'font-weight': 700, fill: '#9a3412', 'text-anchor': 'middle' }, svg);
+}
+
 function drawDimLine(parent, x1, y1, x2, y2, label, textOffset = -8, vertical = false) {
   const g = el('g', { class: 'dim-line' }, parent);
   el('line', { x1, y1, x2, y2, stroke: '#1e293b', 'stroke-width': 1.1 }, g);
@@ -191,6 +305,8 @@ function drawDimLine(parent, x1, y1, x2, y2, label, textOffset = -8, vertical = 
 }
 
 function renderFloorPlanSVG() {
+  if (state.drawingMode === 'structure') return renderStructuralPlanSVG();
+  if (state.drawingMode === 'upper' && currentPlanId === 'plan3') return renderPlan3UpperFloorSVG();
   const host = document.getElementById('floorplan-host');
   host.innerHTML = '';
 
@@ -240,14 +356,36 @@ function renderFloorPlanSVG() {
     const r = rectFromHouse(hx0, hx1, hy0, hy1);
     return el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill, rx }, stairG);
   }
-  // Compact stair starting behind WC (y = 6.05): 4 steps north -> turn right across split rectangular landing -> climb south over sunken WC.
+  // Plans 1 and 2 use the compact spiral; Plan 3 retains its switchback stair.
   const stairD = archDelta('stair');
   const wcD = archDelta('commonBath');
   const wcCorner = rectFromHouse(2.35 + wcD.x, 3.45 + wcD.x, 4.80 + wcD.y, 6.05 + wcD.y);
   el('rect', { x: wcCorner.x, y: wcCorner.y, width: wcCorner.w, height: wcCorner.h, fill: '#cfe9f0', opacity: 0.85, stroke: '#0284c7', 'stroke-width': 1, 'stroke-dasharray': '4,3', 'data-arch-id': 'commonBath', style: state.editMode ? 'cursor:move' : '' }, svg);
-  // Step-down threshold strip inside D7 onto -0.32 m sunken WC floor
   const wcStep = rectFromHouse(2.49 + wcD.x, 3.33 + wcD.x, 4.80 + wcD.y, 4.98 + wcD.y);
   el('rect', { x: wcStep.x, y: wcStep.y, width: wcStep.w, height: wcStep.h, fill: '#bae6fd', stroke: '#0284c7', 'stroke-width': 0.8 }, svg);
+  const spiralCx = SPIRAL_STAIR.hx + stairD.x;
+  const spiralCy = SPIRAL_STAIR.hy + stairD.y;
+  if (currentPlanId === 'plan1' || currentPlanId === 'plan2') {
+    const radius = SPIRAL_STAIR.radiusM;
+    const innerRadius = 0.13;
+    const treads = SPIRAL_STAIR.treadCount;
+    const startAngle = Math.PI;
+    const centerX = tx(spiralCx), centerY = ty(spiralCy);
+    el('circle', { cx: centerX, cy: centerY, r: radius * S, fill: '#eee7dc', stroke: '#475569', 'stroke-width': 1.1 }, stairG);
+    const stairPoint = (r, angle) => ({ x: tx(spiralCx + r * Math.cos(angle)), y: ty(spiralCy + r * Math.sin(angle)) });
+    for (let i = 0; i < treads; i++) {
+      const a0 = startAngle + i * Math.PI * 2 / treads;
+      const a1 = startAngle + (i + 1) * Math.PI * 2 / treads;
+      const o0 = stairPoint(radius, a0), o1 = stairPoint(radius, a1);
+      const i1 = stairPoint(innerRadius, a1), i0 = stairPoint(innerRadius, a0);
+      const path = `M ${o0.x} ${o0.y} A ${radius * S} ${radius * S} 0 0 1 ${o1.x} ${o1.y} L ${i1.x} ${i1.y} A ${innerRadius * S} ${innerRadius * S} 0 0 0 ${i0.x} ${i0.y} Z`;
+      el('path', { d: path, fill: i % 2 ? '#f8fafc' : '#f1f5f9', stroke: '#64748b', 'stroke-width': 0.8 }, stairG);
+    }
+    el('circle', { cx: centerX, cy: centerY, r: innerRadius * S, fill: '#8b5e3c', stroke: '#475569', 'stroke-width': 1 }, stairG);
+    textEl('↑', { x: centerX, y: centerY + 3, 'font-size': 10, 'font-weight': 800, fill: '#ffffff', 'text-anchor': 'middle' }, stairG);
+    textEl(`Ø ${fmtLenShort(radius * 2)}`, { x: centerX, y: centerY + radius * S + 13, 'font-size': 7, 'font-weight': 700, fill: '#334155', 'text-anchor': 'middle' }, stairG);
+  } else {
+  // Step-down threshold strip inside D7 onto -0.32 m sunken WC floor
   // Flight 1 (y = 6.05..7.05) leaving y = 4.80..6.05 beside WC completely open
   for (let i = 0; i < 4; i++) {
     const yy = 6.05 + i * 0.25 + stairD.y;
@@ -288,6 +426,7 @@ function renderFloorPlanSVG() {
     fill: 'none', stroke: '#0f172a', 'stroke-width': 1.3,
   }, stairG);
   textEl('UP', { x: tx(1.75 + stairD.x) + 5, y: ty(6.65 + stairD.y), 'font-size': 8, 'font-weight': 800, fill: '#0f172a' }, stairG);
+  }
   stairG.setAttribute('data-arch-id', 'stair');
   stairG.setAttribute('style', state.editMode ? 'cursor:move' : '');
   const walkRoute = rectFromHouse(0.30, 1.25, 4.80, 8.05);
@@ -295,7 +434,10 @@ function renderFloorPlanSVG() {
   const walkCX = walkRoute.x + walkRoute.w / 2, walkCY = walkRoute.y + walkRoute.h / 2;
   textEl('0.95 m CLEAR WALKWAY', { x: walkCX, y: walkCY, transform: `rotate(-90 ${walkCX} ${walkCY})`, 'font-size': 8, 'font-weight': 800, fill: '#1d4ed8', 'text-anchor': 'middle' }, svg);
   // Dashed Terrace Stairwell Cutout outline
-  const toR = rectFromHouse(TERRACE_OPENING.x0 + stairD.x, TERRACE_OPENING.x1 + stairD.x, TERRACE_OPENING.y0 + stairD.y, TERRACE_OPENING.y1 + stairD.y);
+  const opening = currentPlanId === 'plan1' || currentPlanId === 'plan2'
+    ? { x0: spiralCx - SPIRAL_STAIR.openingHalfM, x1: spiralCx + SPIRAL_STAIR.openingHalfM, y0: spiralCy - SPIRAL_STAIR.openingHalfM, y1: spiralCy + SPIRAL_STAIR.openingHalfM }
+    : { x0: TERRACE_OPENING.x0 + stairD.x, x1: TERRACE_OPENING.x1 + stairD.x, y0: TERRACE_OPENING.y0 + stairD.y, y1: TERRACE_OPENING.y1 + stairD.y };
+  const toR = rectFromHouse(opening.x0, opening.x1, opening.y0, opening.y1);
   el('rect', { x: toR.x, y: toR.y, width: toR.w, height: toR.h, fill: 'none', stroke: '#d97706', 'stroke-width': 1.5, 'stroke-dasharray': '5,3' }, stairG);
 
   const furnLayer = el('g', { id: 'furn-2d-layer' }, svg);
@@ -331,6 +473,50 @@ function renderFloorPlanSVG() {
     }
 
     switch (item.type) {
+      case 'kitchen_hob': {
+        const hw = item.w / 2, hd = item.d / 2;
+        lBox(-hw, hw, -hd, hd, '#cbd5e1', 1);
+        lBox(-hw + 0.04, hw - 0.04, -hd + 0.04, hd - 0.04, '#e2e8f0', 0);
+        const hobX = Math.max(-hw + 0.25, Math.min(hw - 0.25, item.hobOffsetX || 0));
+        const hobY = Math.max(-hd + 0.23, Math.min(hd - 0.23, item.hobOffsetY || 0));
+        lBox(hobX - 0.23, hobX + 0.23, hobY - 0.22, hobY + 0.22, '#334155', 2);
+        [-0.11, 0.11].forEach((dx) => [-0.10, 0.10].forEach((dy) => {
+          el('circle', { cx: (hobX + dx) * sX * S, cy: -(hobY + dy) * S, r: 0.065 * S, fill: '#111827', stroke: '#94a3b8', 'stroke-width': 0.7 }, g);
+        }));
+        if (item.hoodSide === 'west') lBox(-hw + 0.02, -hw + 0.06, hobY - 0.28, hobY + 0.28, '#64748b', 0);
+        else if (item.hoodSide === 'south') lBox(hobX - 0.28, hobX + 0.28, -hd + 0.02, -hd + 0.06, '#64748b', 0);
+        if (item.hoodSide === 'west') lBox(hw - 0.06, hw - 0.02, -hd + 0.10, hd - 0.10, '#b9c4d2', 0);
+        else lBox(-hw + 0.10, hw - 0.10, hd - 0.06, hd - 0.02, '#b9c4d2', 0);
+        break;
+      }
+      case 'kitchen_sink': {
+        const hw = item.w / 2, hd = item.d / 2;
+        lBox(-hw, hw, -hd, hd, '#cbd5e1', 1);
+        lBox(-hw + 0.04, hw - 0.04, -hd + 0.04, hd - 0.04, '#e2e8f0', 0);
+        const sinkX = Math.max(-hw + 0.23, Math.min(hw - 0.23, item.sinkOffsetX || 0));
+        const sinkY = Math.max(-hd + 0.20, Math.min(hd - 0.20, item.sinkOffsetY || 0));
+        lBox(sinkX - 0.22, sinkX + 0.22, sinkY - 0.19, sinkY + 0.19, '#64748b', 5);
+        lBox(sinkX - 0.17, sinkX + 0.17, sinkY - 0.14, sinkY + 0.14, '#cbd5e1', 5);
+        el('circle', { cx: (sinkX + 0.16) * sX * S, cy: -(sinkY - 0.11) * S, r: 0.045 * S, fill: '#0f766e', stroke: strokeCol, 'stroke-width': 0.6 }, g);
+        if (item.wallSide === 'east') lBox(-hw + 0.02, -hw + 0.06, -hd + 0.10, hd - 0.10, '#b9c4d2', 0);
+        else lBox(hw - 0.06, hw - 0.02, -hd + 0.10, hd - 0.10, '#b9c4d2', 0);
+        break;
+      }
+      case 'kitchen_prep': {
+        const hw = item.w / 2, hd = item.d / 2;
+        lBox(-hw, hw, -hd, hd, '#cbd5e1', 1);
+        lBox(-hw + 0.04, hw - 0.04, -hd + 0.04, hd - 0.04, '#e2e8f0', 0);
+        const boardW = Math.min(0.90, Math.max(0.25, item.w - 0.10));
+        const boardH = Math.min(0.44, Math.max(0.20, item.d - 0.10));
+        const boardX = Math.max(-hw + boardW / 2 + 0.04, Math.min(hw - boardW / 2 - 0.04, item.boardOffsetX || 0));
+        const boardY = Math.max(-hd + boardH / 2 + 0.04, Math.min(hd - boardH / 2 - 0.04, item.boardOffsetY || 0));
+        lBox(boardX - boardW / 2, boardX + boardW / 2, boardY - boardH / 2, boardY + boardH / 2, '#b88656', 3);
+        [[-0.27, -0.08, '#16a34a'], [-0.09, 0.02, '#dc2626'], [0.12, 0.08, '#eab308']].forEach(([x, y, fill]) => {
+          el('circle', { cx: (boardX + x) * sX * S, cy: -(boardY + y) * S, r: 0.045 * S, fill }, g);
+        });
+        if (item.wallSide === 'north') lBox(-hw + 0.10, hw - 0.10, -hd + 0.02, -hd + 0.06, '#b9c4d2', 0);
+        break;
+      }
       case 'kitchen_u_ne': {
         const hw = item.w / 2, hd = item.d / 2;
         lBox(-hw, -hw + 0.60, -hd + 0.15, hd - 0.60, '#cbd5e1', 1);
@@ -528,44 +714,42 @@ function renderFloorPlanSVG() {
 
   layoutState.furniture.forEach(drawItem2D);
 
-  // Kitchen work triangle uses standing/access points matching Plan 1 (West) or Plan 2 (NE)
-  const isPlan2 = currentPlanId === 'plan2';
-  const kitchenTriangle = isPlan2
-    ? [
-      { id: 'fridge', hx: 1.70, hy: 12.10, label: 'ഫ്രിഡ്ജ്' },
-      { id: 'hob', hx: 0.90, hy: 12.60, label: 'ഹോബ്' },
-      { id: 'sink', hx: 2.85, hy: 12.85, label: 'സിങ്ക്' },
-    ]
-    : [
-      { id: 'fridge', hx: -0.90, hy: 11.88, label: 'ഫ്രിഡ്ജ്' },
-      { id: 'hob', hx: -2.00, hy: 9.85, label: 'ഹോബ്' },
-      { id: 'sink', hx: -2.55, hy: 10.82, label: 'സിങ്ക്' },
+  // Work-triangle access points follow the four independently editable kitchen pieces.
+  const kitchenById = Object.fromEntries(layoutState.furniture.map((item) => [item.id, item]));
+  function kitchenPoint(item, localX, localY) {
+    const mirror = rotSign * (item.flipX ? -1 : 1);
+    const angle = (item.rotDeg || 0) * rotSign * Math.PI / 180;
+    const dx = localX * mirror;
+    return {
+      hx: item.hx + dx * Math.cos(angle) + localY * Math.sin(angle),
+      hy: item.hy - dx * Math.sin(angle) + localY * Math.cos(angle),
+    };
+  }
+  const hobItem = kitchenById.f_kitchen_hob;
+  const sinkItem = kitchenById.f_kitchen_sink;
+  const fridgeItem = kitchenById.f_fridge;
+  if (hobItem && sinkItem && fridgeItem) {
+    const isPlan2 = currentPlanId === 'plan2';
+    const kitchenTriangle = [
+      { ...kitchenPoint(fridgeItem, isPlan2 ? 0 : -fridgeItem.w / 2, isPlan2 ? fridgeItem.d / 2 : 0), label: 'ഫ്രിഡ്ജ്' },
+      { ...kitchenPoint(hobItem, hobItem.hoodSide === 'west' ? hobItem.w / 2 : (hobItem.hobOffsetX || 0), hobItem.hoodSide === 'west' ? (hobItem.hobOffsetY || 0) : hobItem.d / 2), label: 'ഹോബ്' },
+      { ...kitchenPoint(sinkItem, isPlan2 ? -sinkItem.w / 2 : sinkItem.w / 2, sinkItem.sinkOffsetY || 0), label: 'സിങ്ക്' },
     ];
-  el('polyline', {
-    points: [...kitchenTriangle, kitchenTriangle[0]].map((p) => `${tx(p.hx)},${ty(p.hy)}`).join(' '),
-    fill: 'none', stroke: '#15803d', 'stroke-width': 1.5, 'stroke-dasharray': '5,4', opacity: 0.82,
-  }, svg);
-  kitchenTriangle.forEach((p) => {
-    const px = tx(p.hx), py = ty(p.hy);
-    el('circle', { cx: px, cy: py, r: 4, fill: '#16a34a', stroke: '#ffffff', 'stroke-width': 1.2 }, svg);
-    textEl(p.label, { x: px + 8, y: py - 6, 'font-size': 8, 'font-weight': 800, fill: '#166534' }, svg);
-  });
-  (isPlan2
-    ? [
-      { from: 0, to: 1, x: 1.30, y: 12.35 },
-      { from: 1, to: 2, x: 1.875, y: 12.725 },
-      { from: 2, to: 0, x: 2.275, y: 12.475 },
-    ]
-    : [
-      { from: 0, to: 1, x: -1.45, y: 10.86 },
-      { from: 1, to: 2, x: -2.28, y: 10.33 },
-      { from: 2, to: 0, x: -1.72, y: 11.35 },
-    ]
-  ).forEach((edge) => {
-    const a = kitchenTriangle[edge.from], b = kitchenTriangle[edge.to];
-    const distance = Math.hypot(a.hx - b.hx, a.hy - b.hy);
-    textEl(fmtLenShort(distance), { x: tx(edge.x), y: ty(edge.y), 'font-size': 7, 'font-weight': 700, fill: '#166534' }, svg);
-  });
+    el('polyline', {
+      points: [...kitchenTriangle, kitchenTriangle[0]].map((p) => `${tx(p.hx)},${ty(p.hy)}`).join(' '),
+      fill: 'none', stroke: '#15803d', 'stroke-width': 1.5, 'stroke-dasharray': '5,4', opacity: 0.82,
+    }, svg);
+    kitchenTriangle.forEach((p) => {
+      const px = tx(p.hx), py = ty(p.hy);
+      el('circle', { cx: px, cy: py, r: 4, fill: '#16a34a', stroke: '#ffffff', 'stroke-width': 1.2 }, svg);
+      textEl(p.label, { x: px + 8, y: py - 6, 'font-size': 8, 'font-weight': 800, fill: '#166534' }, svg);
+    });
+    kitchenTriangle.forEach((a, i) => {
+      const b = kitchenTriangle[(i + 1) % kitchenTriangle.length];
+      const distance = Math.hypot(a.hx - b.hx, a.hy - b.hy);
+      textEl(fmtLenShort(distance), { x: tx((a.hx + b.hx) / 2), y: ty((a.hy + b.hy) / 2), 'font-size': 7, 'font-weight': 700, fill: '#166534' }, svg);
+    });
+  }
 
   // ==================== WALLS WITH OPENING CUTOUTS ====================
   const wallG = el('g', { fill: '#1e293b' }, svg);
@@ -717,9 +901,10 @@ function renderFloorPlanSVG() {
   textEl(fmtArea(stats.porchSqM, stats.porchSqFt), { x: pcx, y: pcy + 17, 'font-size': 9, 'font-weight': 700, fill: '#0369a1', 'text-anchor': 'middle' }, lblG);
 
   // ==================== OUTER DIMENSION CHAINS ====================
+  const houseLen = stats.houseLengthM || HOUSE.lengthM;
   const xMin = Math.min(tx(-3.65), tx(3.65));
   const xMax = Math.max(tx(-3.65), tx(3.65));
-  const yTop = ty(14.50);
+  const yTop = ty(houseLen);
   const yBotMain = ty(0.0);
   const yBotPorch = ty(-1.60);
 
@@ -739,32 +924,50 @@ function renderFloorPlanSVG() {
   const publicX = state.mirrorX ? xMin - 34 : xMax + 34;
   const publicOverallX = state.mirrorX ? xMin - 66 : xMax + 66;
 
-  // Private-wing room lengths (Bed 1 -> bath pair -> Bed 2 -> Bed 3 -> rear Bath 3/laundry band)
-  [
-    [0.20, 3.5667],
-    [3.6667, 5.4667],
-    [5.5667, 8.9334],
-    [9.0334, 12.40],
-    [12.50, 14.30],
-  ].forEach(([a, b]) => {
+  // Private-wing room lengths
+  const privateSpans = currentPlanId === 'plan3'
+    ? [
+        [0.20, 3.5667],
+        [3.6667, 5.4667],
+        [5.5667, 8.9334],
+        [9.0334, 12.40],
+      ]
+    : [
+        [0.20, 3.5667],
+        [3.6667, 5.4667],
+        [5.5667, 8.9334],
+        [9.0334, 12.40],
+        [12.50, 14.30],
+      ];
+  privateSpans.forEach(([a, b]) => {
     drawDimLine(svg, privateX, ty(a), privateX, ty(b), fmtLenShort(b - a), state.mirrorX ? 12 : -7, true);
   });
-  drawDimLine(svg, privateOverallX, yBotMain, privateOverallX, yTop, `MAIN LENGTH: ${fmtLen(HOUSE.lengthM)}`, state.mirrorX ? 13 : -9, true);
+  drawDimLine(svg, privateOverallX, yBotMain, privateOverallX, yTop, `MAIN LENGTH: ${fmtLen(houseLen)}`, state.mirrorX ? 13 : -9, true);
 
-  // Public wing zone lengths (Porch -> Living -> Stair/Common WC -> Dining -> Open Kitchen)
-  [
-    [-1.60, 0.00],
-    [0.20, 4.80],
-    [4.80, 8.05],
-    [8.05, 11.25],
-    [11.25, 14.30],
-  ].forEach(([a, b]) => {
+  // Public wing zone lengths
+  const publicSpans = currentPlanId === 'plan3'
+    ? [
+        [-1.60, 0.00],
+        [0.20, 4.80],
+        [4.80, 8.05],
+        [8.05, 12.40],
+      ]
+    : [
+        [-1.60, 0.00],
+        [0.20, 4.80],
+        [4.80, 8.05],
+        [8.05, 11.25],
+        [11.25, 14.30],
+      ];
+  publicSpans.forEach(([a, b]) => {
     drawDimLine(svg, publicX, ty(a), publicX, ty(b), fmtLenShort(b - a), state.mirrorX ? -7 : 12, true);
   });
-  drawDimLine(svg, publicOverallX, yBotPorch, publicOverallX, yTop, `TOTAL W/ PORCH: ${fmtLen(HOUSE.lengthM + HOUSE.porchDepthM)}`, state.mirrorX ? -9 : 13, true);
+  drawDimLine(svg, publicOverallX, yBotPorch, publicOverallX, yTop, `TOTAL W/ PORCH: ${fmtLen(houseLen + HOUSE.porchDepthM)}`, state.mirrorX ? -9 : 13, true);
   if (state.editMode) {
     const sd = archDelta('stair');
-    const sr = rectFromHouse(1.25 + sd.x, 3.45 + sd.x, 4.85 + sd.y, 8.05 + sd.y);
+    const sr = currentPlanId === 'plan1' || currentPlanId === 'plan2'
+      ? rectFromHouse(spiralCx - SPIRAL_STAIR.radiusM, spiralCx + SPIRAL_STAIR.radiusM, spiralCy - SPIRAL_STAIR.radiusM, spiralCy + SPIRAL_STAIR.radiusM)
+      : rectFromHouse(1.25 + sd.x, 3.45 + sd.x, 4.85 + sd.y, 8.05 + sd.y);
     el('rect', { x: sr.x, y: sr.y, width: sr.w, height: sr.h, fill: 'transparent', 'pointer-events': 'all', 'data-arch-id': 'stair', style: 'cursor:move' }, svg);
     const bd = archDelta('commonBath');
     const br = rectFromHouse(2.25 + bd.x, 3.45 + bd.x, 4.68 + bd.y, 6.15 + bd.y);
@@ -819,12 +1022,13 @@ function renderSitePlanSVG() {
   const pts = PLOT.corners.map((c) => `${sx(c.x)},${sy(c.y)}`).join(' ');
   el('polygon', { points: pts, fill: '#dcfce7', stroke: '#15803d', 'stroke-width': 2.5 }, svg);
 
+  const houseLen = stats.houseLengthM || HOUSE.lengthM;
   const hxOff = layoutState.housePlacement.xOffsetM;
   const hyOff = layoutState.housePlacement.yOffsetM;
   const frontYardM = Math.max(0, hyOff - HOUSE.porchDepthM);
-  const rearYardM = Math.max(0, PLOT.depthM - (hyOff + HOUSE.lengthM));
+  const rearYardM = Math.max(0, PLOT.depthM - (hyOff + houseLen));
   const halfWFront = getPlotHalfWidthAtY(hyOff);
-  const halfWRear = getPlotHalfWidthAtY(hyOff + HOUSE.lengthM);
+  const halfWRear = getPlotHalfWidthAtY(hyOff + houseLen);
   const westClearMin = Math.max(0, +(halfWFront - HOUSE.widthM / 2 + hxOff).toFixed(2));
   const westClearMax = Math.max(0, +(halfWRear - HOUSE.widthM / 2 + hxOff).toFixed(2));
   const eastClearMin = Math.max(0, +(halfWFront - HOUSE.widthM / 2 - hxOff).toFixed(2));
@@ -844,8 +1048,8 @@ function renderSitePlanSVG() {
   const houseSiteG = el('g', { id: 'site-house-group', style: state.editMode ? 'cursor: move;' : '' }, svg);
 
   // Main House Footprint on Plot
-  const hx = sx(-3.65 + hxOff), hy = sy(hyOff + HOUSE.lengthM);
-  const hw = HOUSE.widthM * K, hh = HOUSE.lengthM * K;
+  const hx = sx(-3.65 + hxOff), hy = sy(hyOff + houseLen);
+  const hw = HOUSE.widthM * K, hh = houseLen * K;
   el('rect', { x: hx, y: hy, width: hw, height: hh, fill: '#3b82f6', 'fill-opacity': 0.22, stroke: state.editMode ? '#d97706' : '#1d4ed8', 'stroke-width': state.editMode ? 2.6 : 2 }, houseSiteG);
 
   // Porch Footprint on Plot
@@ -862,9 +1066,9 @@ function renderSitePlanSVG() {
     'stroke-width': 1.8,
   }, houseSiteG);
 
-  textEl('PROPOSED HOUSE', { x: sx(hxOff), y: sy(hyOff + 7.6), 'font-size': 11, 'font-weight': 800, fill: '#1e3a8a', 'text-anchor': 'middle' }, houseSiteG);
-  textEl(`${HOUSE.widthM.toFixed(2)} m × ${HOUSE.lengthM.toFixed(2)} m`, { x: sx(hxOff), y: sy(hyOff + 6.7), 'font-size': 9.5, 'font-weight': 700, fill: '#1e40af', 'text-anchor': 'middle' }, houseSiteG);
-  textEl(`Uses ${stats.usedPct}% of Plot`, { x: sx(hxOff), y: sy(hyOff + 5.8), 'font-size': 9.5, 'font-weight': 700, fill: '#1e40af', 'text-anchor': 'middle' }, houseSiteG);
+  textEl('PROPOSED HOUSE', { x: sx(hxOff), y: sy(hyOff + houseLen * 0.52 + 0.8), 'font-size': 11, 'font-weight': 800, fill: '#1e3a8a', 'text-anchor': 'middle' }, houseSiteG);
+  textEl(`${HOUSE.widthM.toFixed(2)} m × ${houseLen.toFixed(2)} m`, { x: sx(hxOff), y: sy(hyOff + houseLen * 0.52 - 0.1), 'font-size': 9.5, 'font-weight': 700, fill: '#1e40af', 'text-anchor': 'middle' }, houseSiteG);
+  textEl(`Uses ${stats.usedPct}% of Plot`, { x: sx(hxOff), y: sy(hyOff + houseLen * 0.52 - 1.0), 'font-size': 9.5, 'font-weight': 700, fill: '#1e40af', 'text-anchor': 'middle' }, houseSiteG);
 
   // Setback Arrows
   const frontSetbackX = (state.mirrorX ? 2.1 : -2.1) * K + sx(hxOff) * 0.5;
@@ -875,11 +1079,11 @@ function renderSitePlanSVG() {
   textEl('Front Lawn', { x: frontSetbackX, y: sy(frontYardM * 0.42), 'font-size': 8.5, 'font-weight': 700, fill: '#166534', 'text-anchor': 'middle' }, svg);
 
   // Rear North setback
-  el('line', { x1: sx(hxOff), y1: sy(hyOff + HOUSE.lengthM), x2: sx(hxOff), y2: sy(24.55), stroke: '#0f172a', 'stroke-width': 1.3, 'stroke-dasharray': '3,2' }, svg);
-  textEl(`${rearYardM.toFixed(2)} m Rear Yard (${fmtFeetInches(rearYardM)})`, { x: 0, y: sy((hyOff + HOUSE.lengthM + 24.55) / 2), 'font-size': 9.5, 'font-weight': 700, fill: '#166534', 'text-anchor': 'middle' }, svg);
+  el('line', { x1: sx(hxOff), y1: sy(hyOff + houseLen), x2: sx(hxOff), y2: sy(24.55), stroke: '#0f172a', 'stroke-width': 1.3, 'stroke-dasharray': '3,2' }, svg);
+  textEl(`${rearYardM.toFixed(2)} m Rear Yard (${fmtFeetInches(rearYardM)})`, { x: 0, y: sy((hyOff + houseLen + 24.55) / 2), 'font-size': 9.5, 'font-weight': 700, fill: '#166534', 'text-anchor': 'middle' }, svg);
 
   // Side Setbacks (West & East) rotated inside the green setback corridors
-  const sWLblX = sx((-4.78 - 3.65 + hxOff) / 2), sWLblY = sy(hyOff + 7.25);
+  const sWLblX = sx((-4.78 - 3.65 + hxOff) / 2), sWLblY = sy(hyOff + houseLen / 2);
   el('line', { x1: sx(-4.78), y1: sy(hyOff + 4.8), x2: sx(-3.65 + hxOff), y2: sy(hyOff + 4.8), stroke: '#0f172a', 'stroke-width': 1.2 }, svg);
   textEl(`${westClearMin.toFixed(2)}–${westClearMax.toFixed(2)} m Setback`, {
     x: sWLblX,
@@ -891,7 +1095,7 @@ function renderSitePlanSVG() {
     transform: `rotate(-90 ${sWLblX} ${sWLblY})`,
   }, svg);
 
-  const sELblX = sx((3.65 + hxOff + 4.78) / 2), sELblY = sy(hyOff + 7.25);
+  const sELblX = sx((3.65 + hxOff + 4.78) / 2), sELblY = sy(hyOff + houseLen / 2);
   el('line', { x1: sx(3.65 + hxOff), y1: sy(hyOff + 4.8), x2: sx(4.78), y2: sy(hyOff + 4.8), stroke: '#0f172a', 'stroke-width': 1.2 }, svg);
   textEl(`${eastClearMin.toFixed(2)}–${eastClearMax.toFixed(2)} m Setback`, {
     x: sELblX,
@@ -928,16 +1132,45 @@ function renderSitePlanSVG() {
 
 function renderTables() {
   const stats = computeAreaStats(currentPlanId);
+  const upperMode = state.drawingMode === 'upper' && currentPlanId === 'plan3';
+  const upperRooms = upperMode ? PLAN3_UPPER_FLOOR.rooms.map((room) => {
+    const widthM = +(room.x1 - room.x0).toFixed(2);
+    const lengthM = +(room.y1 - room.y0).toFixed(2);
+    const areaSqM = +(room.areaM2 || widthM * lengthM).toFixed(2);
+    return { ...room, widthM, lengthM, areaSqM, areaSqFt: +(areaSqM * 10.76391).toFixed(1) };
+  }) : null;
+  const roomRows = upperMode ? upperRooms : stats.roomStats;
+  const carpetSqM = upperMode ? +upperRooms.reduce((sum, room) => sum + room.areaSqM, 0).toFixed(2) : stats.carpetSqM;
+  const carpetSqFt = +(carpetSqM * 10.76391).toFixed(1);
+  const upperGrossSqM = HOUSE.widthM * PLAN3_UPPER_FLOOR.lengthM;
+  const upperOpeningSqM = (PLAN3_UPPER_FLOOR.stairOpening.x1 - PLAN3_UPPER_FLOOR.stairOpening.x0) * (PLAN3_UPPER_FLOOR.stairOpening.y1 - PLAN3_UPPER_FLOOR.stairOpening.y0);
+  const upperNetSlabSqM = upperGrossSqM - upperOpeningSqM;
+  const upperWallSqM = PLAN3_UPPER_FLOOR.wallAreaSqM;
+  const upperNetUsableSqM = +(upperNetSlabSqM - upperWallSqM).toFixed(2);
+  const upperNetUsableSqFt = +(upperNetUsableSqM * 10.76391).toFixed(1);
+  const totalFloorSqM = currentPlanId === 'plan3' ? stats.totalBuiltSqM + upperNetSlabSqM : stats.totalBuiltSqM;
+  const totalFloorSqFt = +(totalFloorSqM * 10.76391).toFixed(1);
+  const totalWallSqM = currentPlanId === 'plan3' ? stats.wallSqM + upperWallSqM : stats.wallSqM;
+  const totalWallSqFt = +(totalWallSqM * 10.76391).toFixed(1);
+  const totalUsableSqM = currentPlanId === 'plan3' ? stats.netIndoorSqM + upperNetUsableSqM : stats.netIndoorSqM;
+  const totalUsableSqFt = +(totalUsableSqM * 10.76391).toFixed(1);
 
   // KPI strip
   document.getElementById('kpi-plot').textContent = `${PLOT.areaCents} Cents`;
   document.getElementById('kpi-plot-sub').textContent = `${PLOT.areaSqFt.toLocaleString()} sq.ft (${PLOT.areaSqM} m²)`;
 
-  document.getElementById('kpi-built').textContent = `${stats.totalBuiltSqFt.toLocaleString()} sq.ft`;
-  document.getElementById('kpi-built-sub').textContent = `${stats.totalBuiltSqM} m² • ${stats.usedCents} Cents (${stats.usedPct}% used)`;
+  document.getElementById('kpi-built').textContent = `${totalFloorSqFt.toLocaleString()} sq.ft`;
+  document.getElementById('kpi-built-sub').textContent = currentPlanId === 'plan3'
+    ? `${totalFloorSqM.toFixed(2)} m² gross floor area • ${stats.usedPct}% ground coverage`
+    : `${stats.totalBuiltSqM} m² gross • ${stats.usedCents} Cents (${stats.usedPct}% used)`;
 
-  document.getElementById('kpi-carpet').textContent = `${stats.carpetSqFt.toLocaleString()} sq.ft`;
-  document.getElementById('kpi-carpet-sub').textContent = `${stats.carpetSqM} m² net indoor rooms + ${stats.porchSqFt} sq.ft porch`;
+  document.getElementById('kpi-carpet').textContent = `${(upperMode ? upperNetUsableSqFt : totalUsableSqFt).toLocaleString()} sq.ft`;
+  document.getElementById('kpi-carpet-sub').textContent = upperMode
+    ? `${upperNetUsableSqM.toFixed(2)} m² · stair opening and ${WALL_THICKNESS_IN}-in walls excluded`
+    : `${totalUsableSqM.toFixed(2)} m² after walls${currentPlanId === 'plan3' ? ' and stair opening' : ''} · porch shown separately`;
+
+  document.getElementById('kpi-wall').textContent = `${(upperMode ? +(upperWallSqM * 10.76391).toFixed(1) : totalWallSqFt).toLocaleString()} sq.ft`;
+  document.getElementById('kpi-wall-sub').textContent = `${WALL_THICKNESS_IN} in (${(WALL_THICKNESS_M * 100).toFixed(1)} cm) · overlaps counted once; door openings excluded`;
 
   document.getElementById('kpi-open').textContent = `${stats.openSqFt.toLocaleString()} sq.ft (${stats.openPct}%)`;
   document.getElementById('kpi-open-sub').textContent = `${stats.openSqM} m² • ${stats.openCents} Cents kept open`;
@@ -945,9 +1178,9 @@ function renderTables() {
   // Room Schedule Table
   const tbody = document.getElementById('room-tbody');
   tbody.innerHTML = '';
-  stats.roomStats.forEach((r) => {
+  roomRows.forEach((r) => {
     const tr = document.createElement('tr');
-    const share = ((r.areaSqM / stats.carpetSqM) * 100).toFixed(1);
+    const share = ((r.areaSqM / carpetSqM) * 100).toFixed(1);
     tr.innerHTML = `
       <td><strong>${r.name}</strong></td>
       <td>${r.widthM.toFixed(2)} m × ${r.lengthM.toFixed(2)} m</td>
@@ -959,22 +1192,35 @@ function renderTables() {
     tbody.appendChild(tr);
   });
 
-  // Porch row + Wall/Plinth row in tfoot
-  const wallDiffM = +(stats.mainFootprintSqM - stats.carpetSqM).toFixed(2);
-  const wallDiffFt = +(stats.mainFootprintSqFt - stats.carpetSqFt).toFixed(1);
-  document.getElementById('room-tfoot').innerHTML = `
+  // Wall footprint is measured from the modeled 10-inch wall rectangles; net usable excludes it.
+  document.getElementById('room-tfoot').innerHTML = upperMode ? `
+    <tr><td><strong>First-Floor Room / Landing Zones</strong></td><td colspan="2">3 equal bedrooms + 3 equal ensuites</td><td class="num">${carpetSqM.toFixed(2)}</td><td class="num">${carpetSqFt.toFixed(1)}</td><td class="num">100%</td></tr>
+    <tr><td>Gross upper footprint</td><td>${HOUSE.widthM.toFixed(2)} m × ${PLAN3_UPPER_FLOOR.lengthM.toFixed(2)} m</td><td>${fmtFeetInches(HOUSE.widthM)} × ${fmtFeetInches(PLAN3_UPPER_FLOOR.lengthM)}</td><td class="num">${upperGrossSqM.toFixed(2)}</td><td class="num">${(upperGrossSqM * 10.76391).toFixed(1)}</td><td class="num">—</td></tr>
+    <tr><td>Stairwell opening (no slab)</td><td>${(PLAN3_UPPER_FLOOR.stairOpening.x1 - PLAN3_UPPER_FLOOR.stairOpening.x0).toFixed(2)} m × ${(PLAN3_UPPER_FLOOR.stairOpening.y1 - PLAN3_UPPER_FLOOR.stairOpening.y0).toFixed(2)} m</td><td colspan="1">Through both floors</td><td class="num">−${upperOpeningSqM.toFixed(2)}</td><td class="num">−${(upperOpeningSqM * 10.76391).toFixed(1)}</td><td class="num">—</td></tr>
+    <tr><td>${WALL_THICKNESS_IN}″ wall footprint area (door openings excluded)</td><td>${WALL_THICKNESS_M.toFixed(3)} m thickness</td><td>${WALL_THICKNESS_IN} in thickness</td><td class="num">${upperWallSqM.toFixed(2)}</td><td class="num">${(upperWallSqM * 10.76391).toFixed(1)}</td><td class="num">—</td></tr>
+    <tr><td><strong>First-Floor Net Slab Area</strong></td><td colspan="2">Excludes stairwell opening</td><td class="num"><strong>${upperNetSlabSqM.toFixed(2)}</strong></td><td class="num"><strong>${(upperNetSlabSqM * 10.76391).toFixed(1)}</strong></td><td class="num">—</td></tr>
+    <tr><td><strong>Net Usable First-Floor Area</strong></td><td colspan="2">Slab area − ${WALL_THICKNESS_IN}″ wall footprint</td><td class="num"><strong>${upperNetUsableSqM.toFixed(2)}</strong></td><td class="num"><strong>${upperNetUsableSqFt.toFixed(1)}</strong></td><td class="num">—</td></tr>
+  ` : `
     <tr>
-      <td><strong>Net Indoor Carpet Area (${stats.roomStats.length} Zones)</strong></td>
+      <td><strong>Net Listed Room / Zone Area (${stats.roomStats.length} Zones)</strong></td>
       <td colspan="2">—</td>
       <td class="num">${stats.carpetSqM.toFixed(2)}</td>
       <td class="num">${stats.carpetSqFt.toFixed(1)}</td>
       <td class="num">100%</td>
     </tr>
     <tr>
-      <td>Exterior &amp; Interior Wall Thickness Allowance</td>
-      <td colspan="2">20 cm ext / 15 cm spine / 10 cm part.</td>
-      <td class="num">${wallDiffM.toFixed(2)}</td>
-      <td class="num">${wallDiffFt.toFixed(1)}</td>
+      <td>${WALL_THICKNESS_IN}″ Wall Footprint Area (door openings excluded)</td>
+      <td>${WALL_THICKNESS_M.toFixed(3)} m thickness</td>
+      <td>${WALL_THICKNESS_IN} in thickness</td>
+      <td class="num">${stats.wallSqM.toFixed(2)}</td>
+      <td class="num">${stats.wallSqFt.toFixed(1)}</td>
+      <td class="num">—</td>
+    </tr>
+    <tr>
+      <td><strong>Net Usable Indoor Floor Area</strong></td>
+      <td colspan="2">Main footprint − ${WALL_THICKNESS_IN}″ wall footprint</td>
+      <td class="num"><strong>${stats.netIndoorSqM.toFixed(2)}</strong></td>
+      <td class="num"><strong>${stats.netIndoorSqFt.toFixed(1)}</strong></td>
       <td class="num">—</td>
     </tr>
     <tr>
@@ -986,29 +1232,31 @@ function renderTables() {
       <td class="num">—</td>
     </tr>
     <tr>
-      <td><strong>TOTAL BUILT-UP PLINTH AREA</strong></td>
-      <td colspan="2">Main ${HOUSE.widthM}m × ${HOUSE.lengthM}m + Porch</td>
-      <td class="num"><strong>${stats.totalBuiltSqM.toFixed(2)}</strong></td>
-      <td class="num"><strong>${stats.totalBuiltSqFt.toFixed(1)}</strong></td>
-      <td class="num"><strong>${stats.usedPct}% plot</strong></td>
+      <td><strong>TOTAL BUILT-UP FLOOR AREA</strong></td>
+      <td colspan="2">${currentPlanId === 'plan3' ? 'Ground + first floor; first floor excludes stairwell opening' : `Main ${HOUSE.widthM}m × ${stats.houseLengthM || HOUSE.lengthM}m + Porch`}</td>
+      <td class="num"><strong>${totalFloorSqM.toFixed(2)}</strong></td>
+      <td class="num"><strong>${totalFloorSqFt.toFixed(1)}</strong></td>
+      <td class="num"><strong>${stats.usedPct}% ground</strong></td>
     </tr>
   `;
 
   // Door & Window Schedule
   const dwBody = document.getElementById('dw-tbody');
   dwBody.innerHTML = '';
-  activePlan.doors.forEach((d) => {
+  const scheduleDoors = upperMode ? PLAN3_UPPER_FLOOR.doors : activePlan.doors;
+  const scheduleWindows = upperMode ? PLAN3_UPPER_FLOOR.windows : activePlan.windows;
+  scheduleDoors.forEach((d) => {
     const w = d.orientation === 'H' ? d.x1 - d.x0 : d.y1 - d.y0;
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><strong>${d.id}</strong></td>
       <td>${d.doubleDoor ? 'Double Teak Main Door' : d.openArch ? 'Framed Open Archway' : 'Flush Panel Door'}</td>
-      <td>${w.toFixed(2)} m × ${d.height.toFixed(2)} m</td>
-      <td>${fmtFeetInches(w)} × ${fmtFeetInches(d.height)}</td>
+      <td>${w.toFixed(2)} m × ${(d.height || 2.10).toFixed(2)} m</td>
+      <td>${fmtFeetInches(w)} × ${fmtFeetInches(d.height || 2.10)}</td>
     `;
     dwBody.appendChild(tr);
   });
-  activePlan.windows.forEach((w) => {
+  scheduleWindows.forEach((w) => {
     const wid = w.orientation === 'H' ? w.x1 - w.x0 : w.y1 - w.y0;
     const tr = document.createElement('tr');
     tr.innerHTML = `
@@ -1077,9 +1325,11 @@ function attach2DDragHandlers() {
         origHy = pos.hy;
         startPt = svgClientToCoords(floorSvg, e.clientX, e.clientY);
         const isStair = id === 'stair';
-        const bounds = isStair
-          ? { x0: -1.10, x1: 1.10, y0: -1.60, y1: 1.60 }
-          : { x0: -0.65, x1: 0.55, y0: -0.745, y1: 0.725 };
+        const spiralOffsetY = SPIRAL_STAIR.hy - DEFAULT_ARCHITECTURE.stair.hy;
+        const bounds = isStair && (currentPlanId === 'plan1' || currentPlanId === 'plan2')
+          ? { x0: -SPIRAL_STAIR.radiusM, x1: SPIRAL_STAIR.radiusM, y0: spiralOffsetY - SPIRAL_STAIR.radiusM, y1: spiralOffsetY + SPIRAL_STAIR.radiusM }
+          : isStair ? { x0: -1.10, x1: 1.10, y0: -1.60, y1: 1.60 }
+            : { x0: -0.65, x1: 0.55, y0: -0.745, y1: 0.725 };
         const previewRect = rectFromHouse(pos.hx + bounds.x0, pos.hx + bounds.x1, pos.hy + bounds.y0, pos.hy + bounds.y1);
         architecturePreview = el('rect', { x: previewRect.x, y: previewRect.y, width: previewRect.w, height: previewRect.h, fill: '#f59e0b', 'fill-opacity': 0.18, stroke: '#d97706', 'stroke-width': 2, 'stroke-dasharray': '7,4', 'pointer-events': 'none' }, floorSvg);
         floorSvg.setPointerCapture(e.pointerId);
@@ -1114,15 +1364,17 @@ function attach2DDragHandlers() {
         const pos = layoutState.architecture[dragArchitecture];
         const minX = dragArchitecture === 'stair' ? 2.35 : 2.90;
         const maxX = dragArchitecture === 'stair' ? 2.35 : 2.90;
-        const minY = dragArchitecture === 'stair' ? 6.45 : 5.425;
-        const maxY = dragArchitecture === 'stair' ? 6.65 : 5.60;
+        const minY = dragArchitecture === 'stair' ? (currentPlanId === 'plan1' || currentPlanId === 'plan2' ? 6.35 : 6.45) : 5.425;
+        const maxY = dragArchitecture === 'stair' ? (currentPlanId === 'plan1' || currentPlanId === 'plan2' ? 6.50 : 6.65) : 5.60;
         pos.hx = Math.round(Math.max(minX, Math.min(maxX, origHx + dxM)) * 10) / 10;
         pos.hy = Math.round(Math.max(minY, Math.min(maxY, origHy + dyM)) * 10) / 10;
         if (architecturePreview) {
           const isStair = dragArchitecture === 'stair';
-          const bounds = isStair
-            ? { x0: -1.10, x1: 1.10, y0: -1.60, y1: 1.60 }
-            : { x0: -0.65, x1: 0.55, y0: -0.745, y1: 0.725 };
+          const spiralOffsetY = SPIRAL_STAIR.hy - DEFAULT_ARCHITECTURE.stair.hy;
+          const bounds = isStair && (currentPlanId === 'plan1' || currentPlanId === 'plan2')
+            ? { x0: -SPIRAL_STAIR.radiusM, x1: SPIRAL_STAIR.radiusM, y0: spiralOffsetY - SPIRAL_STAIR.radiusM, y1: spiralOffsetY + SPIRAL_STAIR.radiusM }
+            : isStair ? { x0: -1.10, x1: 1.10, y0: -1.60, y1: 1.60 }
+              : { x0: -0.65, x1: 0.55, y0: -0.745, y1: 0.725 };
           const rr = rectFromHouse(pos.hx + bounds.x0, pos.hx + bounds.x1, pos.hy + bounds.y0, pos.hy + bounds.y1);
           architecturePreview.setAttribute('x', rr.x);
           architecturePreview.setAttribute('y', rr.y);
@@ -1224,16 +1476,56 @@ function syncPlanChrome2D() {
   document.querySelectorAll('a[href^="index.html"]').forEach((link) => {
     link.setAttribute('href', `index.html?plan=${currentPlanId}`);
   });
+  const siteOpenBadge = document.getElementById('site-open-badge-2d');
+  if (siteOpenBadge) {
+    const stats = computeAreaStats(currentPlanId);
+    siteOpenBadge.textContent = `${stats.openPct}% Land Kept Open (Driveway + Yards)`;
+  }
+  const upperButton = document.getElementById('upper-floor-view-btn');
+  if (upperButton) upperButton.classList.toggle('hidden', currentPlanId !== 'plan3');
+  document.querySelectorAll('[data-drawing-mode]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.drawingMode === state.drawingMode);
+  });
+  const heading = document.getElementById('floorplan-heading-2d');
+  const drawingNote = document.getElementById('drawing-note-2d');
+  if (state.drawingMode === 'structure') {
+    if (heading) heading.textContent = 'Concept Structural Grid Plan';
+    if (drawingNote) {
+      drawingNote.classList.add('warning');
+      drawingNote.textContent = 'Preliminary column and beam grid only. Structural sections, reinforcement, foundations, soil capacity, wind and seismic actions require project-specific engineering before construction.';
+    }
+  } else if (state.drawingMode === 'upper' && currentPlanId === 'plan3') {
+    if (heading) heading.textContent = 'Plan 3 · First Floor (3 Bedrooms + 3 Attached Bathrooms)';
+    if (drawingNote) {
+      drawingNote.classList.remove('warning');
+      drawingNote.textContent = 'Bedrooms and ensuites use matching room areas; Bath 1 and Bath 2 stack over ground-floor bathrooms, while Bath 3 uses a dedicated soil/vent riser.';
+    }
+  } else {
+    if (heading) heading.textContent = 'Detailed 2D Ground Floor Plan';
+    if (drawingNote) {
+      drawingNote.classList.remove('warning');
+      drawingNote.textContent = `Scale CAD vector • dimensions in selected unit • modeled walls ${WALL_THICKNESS_IN} in (${(WALL_THICKNESS_M * 100).toFixed(1)} cm) thick.`;
+    }
+  }
   const notesEl = document.getElementById('plan-notes-2d');
   if (notesEl) {
-    notesEl.innerHTML = currentPlanId === 'plan2'
+    notesEl.innerHTML = state.drawingMode === 'structure'
+      ? `<strong>Structure concept:</strong> Column grid lines A–C and 1–${getStructuralGrid(currentPlanId, activePlan.houseLengthM || HOUSE.lengthM).yAxes.length} align with exterior walls and the central spine. The stairwell receives perimeter trim beams. Plan 3 continues the same grid through the upper floor. This is a coordination concept only; member and foundation design must use verified site survey, geotechnical data, building loads, wind and seismic parameters under current applicable Indian standards.`
+      : state.drawingMode === 'upper' && currentPlanId === 'plan3'
+      ? `<strong>Plan 3 first floor:</strong> Three matching bedrooms and three matching attached bathrooms. Room dimensions show clear internal sizes after the ${WALL_THICKNESS_IN}-inch (${(WALL_THICKNESS_M * 100).toFixed(1)} cm) walls; Bath 1 and Bath 2 stack over the ground-floor bathrooms, while Bath 3 has a dedicated service riser. The stairwell remains open through the slab.`
+      : currentPlanId === 'plan3'
+      ? `<strong>Architectural Notes (Plan 3):</strong>
+      (1) This <strong>compact 2-bedroom rectangular plan (7.30 × 12.60 m)</strong> duplicates Plan 1 without Bedroom 3, Bath 3, or the Laundry room, expanding the Dining Room north to align flush with the West Kitchen for a clean rectangular footprint. Roughly <strong>58% of the 5.735-cent site</strong> stays open.
+      (2) Plan 3 adds a full upper floor with <strong>three equal bedrooms and three equal attached bathrooms</strong>; the stairwell opening continues through both slabs. Use the Structure tab to inspect the preliminary column, beam and stair-trim grid.
+      (3) North-wing layout: Expanded Dining opens west via <strong>D_KITCH</strong> into the West Kitchen, which gains direct north rear-yard access via <strong>D6</strong> and north window <strong>W8</strong>, while Dining gains north window <strong>W4</strong> alongside east window <strong>W2</strong>. Clear room dimensions are listed after wall thickness is deducted.`
+      : currentPlanId === 'plan2'
       ? `<strong>Architectural Notes (Plan 2):</strong>
-      (1) This <strong>3-bedroom plan keeps all 3 bedrooms equal in size (3.60 × 3.37 m / 130.6 sq.ft) and all 3 attached bathrooms identical (1.75 × 1.80 m / 33.9 sq.ft)</strong>, plus the sunken under-stair guest WC and laundry/storage room. Roughly <strong>52% of the 5.735-cent site</strong> stays open.
-      (2) The compact <strong>rear-start stair</strong> begins halfway at y = 6.05 m, climbs 4 steps north, turns right across rectangular landing steps, and rises south directly over the <strong>sunken under-stair common WC (−0.32 m)</strong>. The living room includes the built-in timber library partition, east-wall seating, and SE desktop desk.
-      (3) North-wing layout: <strong>Bedroom 3 (3.60 × 3.37 m)</strong> sits in the west private wing (Bed 1 → Baths 1 &amp; 2 → Bed 2 → Bed 3 → Bath 3 &amp; Laundry), while Dining opens via a ceiling curtain into the <strong>North-East U-shaped Open Kitchen (3.15 × 3.05 m / 103.4 sq.ft)</strong> connected openly to Laundry/Store and D6 rear yard door.`
+      (1) This <strong>3-bedroom plan keeps all bedrooms and attached bathrooms equal in clear internal size</strong>, plus the sunken corner guest WC and laundry/storage room. All room dimensions and areas are measured after the ${WALL_THICKNESS_IN}-inch wall thickness; roughly <strong>52% of the 5.735-cent site</strong> stays open.
+      (2) A compact <strong>Ø 1.56 m spiral stair</strong> rises to the terrace north of the <strong>sunken corner guest WC (−0.32 m)</strong>, leaving the west <strong>0.95 m walkway</strong> clear. The living room includes the built-in timber library partition, east-wall seating, and SE desktop desk.
+      (3) North-wing layout: <strong>Bedroom 3</strong> sits in the west private wing (Bed 1 → Baths 1 &amp; 2 → Bed 2 → Bed 3 → Bath 3 &amp; Laundry), while Dining opens via a ceiling curtain into the North-East U-shaped Open Kitchen, connected openly to Laundry/Store and D6 rear yard door.`
       : `<strong>Architectural Notes (Plan 1):</strong>
-      (1) This <strong>3-bedroom plan features a spacious West Kitchen (3.60 × 3.37 m / 130.6 sq.ft) and quiet North-East Bedroom 3 (3.15 × 3.05 m / 103.4 sq.ft)</strong>, plus 3 attached bathrooms (33.9 sq.ft each), sunken under-stair guest WC, and laundry/storage room. Roughly <strong>52% of the 5.735-cent site</strong> stays open.
-      (2) The compact <strong>rear-start stair</strong> begins halfway at y = 6.05 m, climbs 4 steps north, turns right across rectangular landing steps, and rises south directly over the <strong>sunken under-stair common WC (−0.32 m)</strong>. The living room includes the built-in timber library partition, east-wall seating, and SE desktop desk.
+      (1) This <strong>3-bedroom plan includes attached bathrooms, a sunken corner guest WC, and laundry/storage</strong>. Room dimensions show clear internal sizes after the ${WALL_THICKNESS_IN}-inch wall thickness; see the room schedule for each size. Roughly <strong>52% of the 5.735-cent site</strong> stays open.
+      (2) Plan 1 uses a compact <strong>Ø 1.56 m spiral stair</strong> to the terrace, keeping the west <strong>0.95 m walkway</strong> and sunken guest WC clear. The living room retains the built-in timber library, east-wall seating, and SE desktop desk.
       (3) North-wing layout: Dining connects openly west via <strong>D_KITCH</strong> to the <strong>West Kitchen</strong> (opening north via D8 to Laundry/Store &amp; D6 rear door) and connects north via <strong>D5</strong> to <strong>Bedroom 3</strong>, which enters <strong>Ensuite Bath 3</strong> west via D4.`;
   }
 }
@@ -1254,7 +1546,16 @@ document.querySelectorAll('.plan-pill[data-plan]').forEach((btn) => {
     currentPlanId = setActivePlanId(nextPlanId);
     activePlan = getPlanSpec(currentPlanId);
     layoutState = loadLayoutState(currentPlanId);
+    if (currentPlanId !== 'plan3' && state.drawingMode === 'upper') state.drawingMode = 'ground';
     state.selectedFurnitureId = null;
+    renderAll();
+  });
+});
+
+document.querySelectorAll('[data-drawing-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.drawingMode === 'upper' && currentPlanId !== 'plan3') return;
+    state.drawingMode = btn.dataset.drawingMode;
     renderAll();
   });
 });

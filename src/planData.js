@@ -4,6 +4,10 @@
 //   y: South Front (y = 0) to North Back (y = 24.55)
 // House local coordinates (hx, hy) are mapped onto the plot by (x = hx, y = HOUSE_Y0 + hy)
 // or mirrored East<->West when mirrorX = true (puts Living/Dining/Kitchen on West Road Side).
+import {
+  WALL_THICKNESS_M, WALL_THICKNESS_IN, normalizeWallThickness,
+  alignOpeningsToWalls, alignRoomsToWalls, wallFootprintArea, doorOpeningExclusions,
+} from './wallGeometry.js';
 
 export const PLOT = {
   areaCents: 5.735,
@@ -33,11 +37,11 @@ export const HOUSE = {
   porchX1: 3.65,
   wallHeightM: 3.10,
   plinthHeightM: 0.45,
-  extWallT: 0.20,
-  spineWallT: 0.15,
-  partWallT: 0.12,
-  spineX0: 0.15,
-  spineX1: 0.30,
+  extWallT: WALL_THICKNESS_M,
+  spineWallT: WALL_THICKNESS_M,
+  partWallT: WALL_THICKNESS_M,
+  spineX0: 0.225 - WALL_THICKNESS_M / 2,
+  spineX1: 0.225 + WALL_THICKNESS_M / 2,
 };
 
 export const ROOMS = [
@@ -52,7 +56,7 @@ export const ROOMS = [
     y1: 4.80,
     color: '#d9e8dc',
     floorType: 'tile_warm',
-    notes: 'Open 14.49 m² living room & foyer with clear west passage to dining, east-wall seating under W1, SE desktop workstation, built-in timber library partition wall, and direct NE corner access to the under-stair guest WC.',
+    notes: 'Open 14.49 m² living room and foyer with clear west passage to dining, east-wall seating under W1, SE desktop workstation, built-in timber library partition wall, and direct NE corner access to the sunken guest WC.',
   },
   {
     id: 'staircase',
@@ -66,12 +70,12 @@ export const ROOMS = [
     areaOverrideSqM: 8.86,
     color: '#ebe4d6',
     floorType: 'tile_warm',
-    notes: 'Compact stair starting halfway at the back of the WC (y = 6.05 m): rises 4 steps north to the split landing, turns right across wide rectangular steps, and climbs south directly above the sunken common WC to the open terrace.',
+    notes: 'Plan 1 uses a compact 1.56 m diameter spiral stair at the east side of the hall, rising directly to the terrace and leaving the west 0.95 m walkway clear.',
   },
   {
     id: 'common_bath',
-    name: 'Sunken Under-Stair Common WC',
-    shortName: 'Under-Stair WC (-0.32m)',
+    name: 'Sunken Guest Common WC',
+    shortName: 'Guest WC (-0.32m)',
     wing: 'public',
     x0: 2.35,
     x1: 3.45,
@@ -79,7 +83,7 @@ export const ROOMS = [
     y1: 6.05,
     color: '#cfe9f0',
     floorType: 'tile_bath',
-    notes: 'Compact 1.10 × 1.25 m guest WC with floor sunken 0.32 m below plinth level (step down inside D7), providing 2.22–3.31 m clear standing height beneath the upper east stair flight while keeping the WC footprint untouched.',
+    notes: 'Compact 1.10 × 1.25 m guest WC at the east living-room corner, with floor sunken 0.32 m below plinth level and a step-down inside D7.',
   },
   {
     id: 'dining',
@@ -105,7 +109,7 @@ export const ROOMS = [
     y1: 12.40,
     color: '#f2e1d5',
     floorType: 'tile_slate',
-    notes: 'പടിഞ്ഞാറൻ വിങ്ങിൽ (3.60 × 3.37 മീ) U-രൂപത്തിലുള്ള വിശാലമായ അടുക്കള: ഡൈനിംഗിൽ നിന്ന് D_KITCH വഴി നേരിട്ട് പ്രവേശനം, തെക്കൻ കൗണ്ടറിൽ ഹോബും ചിമ്മിനിയും, പടിഞ്ഞാറൻ W7 ജനലിനടിയിൽ സിങ്കും, വടക്കൻ കൗണ്ടറിൽ പ്രെപ്പ്/ചോപ്പിംഗ് ഏരിയയും ഫ്രിഡ്ജും. വടക്കുപടിഞ്ഞാറ് D8 വഴി ലോൺട്രി & സ്റ്റോറിലേക്ക് നേരിട്ടുള്ള പ്രവേശനം.',
+    notes: 'പടിഞ്ഞാറൻ വിങ്ങിലെ U-രൂപ അടുക്കള. ഹോബ്–ചിമ്മിനി കൗണ്ടർ, W7 ജനലിനടിയിലെ സിങ്ക് കൗണ്ടർ, തയ്യാറാക്കൽ/പച്ചക്കറി ബോർഡ് കൗണ്ടർ എന്നീ മൂന്ന് ഭാഗങ്ങളും ഫ്രിഡ്ജും വേർതിരിച്ച് നീക്കാം. ഡൈനിംഗിൽ നിന്ന് D_KITCH വഴിയും വടക്കുപടിഞ്ഞാറ് D8 വഴിയും ലോൺട്രിയിലേക്ക് പ്രവേശനം.',
   },
   {
     id: 'bedroom_1',
@@ -131,7 +135,7 @@ export const ROOMS = [
     y1: 5.4667,
     color: '#d4ebf2',
     floorType: 'tile_bath',
-    notes: 'Ensuite to Bedroom 1; same 1.75 × 1.80 m floor size as Baths 2 and 3.',
+    notes: 'Ensuite to Bedroom 1; clear dimensions and net area are listed in the schedule after the 10-inch walls.',
   },
   {
     id: 'bath_2',
@@ -144,7 +148,7 @@ export const ROOMS = [
     y1: 5.4667,
     color: '#d4ebf2',
     floorType: 'tile_bath',
-    notes: 'Ensuite to Bedroom 2; same 1.75 × 1.80 m floor size as Baths 1 and 3. Provide a mechanical exhaust duct to roof level.',
+    notes: 'Ensuite to Bedroom 2. Provide a mechanical exhaust duct to roof level; clear dimensions include the 10-inch wall allowance.',
   },
   {
     id: 'bedroom_2',
@@ -170,7 +174,7 @@ export const ROOMS = [
     y1: 14.30,
     color: '#eae0f0',
     floorType: 'wood_light',
-    notes: 'North-east Bedroom 3 (3.15 × 3.05 m) entered directly from Dining via D5, with private ensuite entry into Bath 3 via D4 across the spine wall.',
+    notes: 'North-east Bedroom 3 entered directly from Dining via D5, with private ensuite entry into Bath 3 via D4 across the spine wall. Clear dimensions are listed in the schedule.',
   },
   {
     id: 'bath_3',
@@ -183,7 +187,7 @@ export const ROOMS = [
     y1: 14.30,
     color: '#d4ebf2',
     floorType: 'tile_bath',
-    notes: 'Ensuite to Bedroom 3 (1.75 × 1.80 m), positioned beside Bedroom 3 with direct entry via D4 and exterior ventilation through rear window W8.',
+    notes: 'Ensuite to Bedroom 3, positioned beside Bedroom 3 with direct entry via D4 and exterior ventilation through rear window W8. Clear dimensions are listed in the schedule.',
   },
   {
     id: 'laundry_storage',
@@ -196,7 +200,7 @@ export const ROOMS = [
     y1: 14.30,
     color: '#efe7d6',
     floorType: 'tile_slate',
-    notes: 'North-west Laundry & Storage (1.75 × 1.80 m) directly behind the Kitchen via open doorway D8, with D6 opening to the rear yard.',
+    notes: 'North-west Laundry & Storage directly behind the Kitchen via open doorway D8, with D6 opening to the rear yard. Clear dimensions are listed in the schedule.',
   },
 ];
 
@@ -218,6 +222,14 @@ export const TERRACE_OPENING = {
   y1: 7.90,
 };
 
+export const SPIRAL_STAIR = {
+  hx: 2.35,
+  hy: 7.03,
+  radiusM: 0.78,
+  openingHalfM: 0.88,
+  treadCount: 17,
+};
+
 // Wall segments in house-local coordinates (each rect: x0, y0, x1, y1, height?)
 // Openings (doors/windows) are cut automatically from wall segments by the builders.
 export const WALLS = [
@@ -229,13 +241,13 @@ export const WALLS = [
   // Central Spine wall (runs full length to enclose Bedroom 3 from Kitchen and Bath 3)
   { id: 'spine_south', x0: 0.15, y0: 0.20, x1: 0.30, y1: 14.30, exterior: false },
   // Private Wing Horizontal Partitions
-  { id: 'part_mb_bath1', x0: -3.45, y0: 3.5667, x1: 0.15, y1: 3.6667, exterior: false },
-  { id: 'part_bath1_bed2', x0: -3.45, y0: 5.4667, x1: 0.15, y1: 5.5667, exterior: false },
-  { id: 'part_bed2_bed3', x0: -3.45, y0: 8.9334, x1: 0.15, y1: 9.0334, exterior: false },
-  { id: 'part_bed3_service', x0: -3.45, y0: 12.40, x1: 0.15, y1: 12.50, exterior: false },
+  { id: 'part_mb_bath1', x0: -3.45, y0: 3.5590, x1: 0.15, y1: 3.6590, exterior: false },
+  { id: 'part_bath1_bed2', x0: -3.45, y0: 5.4590, x1: 0.15, y1: 5.5590, exterior: false },
+  { id: 'part_bed2_bed3', x0: -3.45, y0: 8.9410, x1: 0.15, y1: 9.0410, exterior: false },
+  { id: 'part_bed3_service', x0: -3.45, y0: 12.4230, x1: 0.15, y1: 12.5230, exterior: false },
   // Paired ensuite baths after Bedroom 1; Laundry (west) and Bath 3 (east) behind Kitchen
-  { id: 'part_bath1_bath2', x0: -1.70, y0: 3.6667, x1: -1.60, y1: 5.4667, exterior: false },
-  { id: 'part_bath3_laundry', x0: -1.70, y0: 12.50, x1: -1.60, y1: 14.30, exterior: false },
+  { id: 'part_bath1_bath2', x0: -1.699, y0: 3.6667, x1: -1.599, y1: 5.4667, exterior: false },
+  { id: 'part_bath3_laundry', x0: -1.699, y0: 12.50, x1: -1.599, y1: 14.30, exterior: false },
   // Built-in timber library partition wall between living seating and stair flight 1, leaving a clear 0.95 m west passage
   { id: 'screen_liv_din', x0: 1.25, y0: 4.68, x1: 2.35, y1: 4.78, exterior: false, height: 2.55 },
   { id: 'screen_return', x0: 1.25, y0: 4.46, x1: 1.33, y1: 4.78, exterior: false, height: 2.55 },
@@ -385,7 +397,7 @@ export const DOORS = [
   },
   {
     id: 'D7',
-    label: 'D7 (Under-Stair Common WC)',
+    label: 'D7 (Sunken Guest Common WC)',
     wallId: 'cbath_south',
     orientation: 'H',
     x0: 2.55,
@@ -414,7 +426,7 @@ export const WINDOWS = [
   { id: 'W8', label: 'W8 (Bath 3)', wallId: 'ext_north', orientation: 'H', x0: -1.25, x1: -0.35, y: 14.40, sill: 1.40, height: 0.70 },
   { id: 'V1', label: 'V1', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 4.70, y1: 5.30, sill: 1.75, height: 0.48 },
   { id: 'V2', label: 'V2 (Laundry Vent)', wallId: 'ext_west', orientation: 'V', x: -3.55, y0: 13.05, y1: 13.85, sill: 1.45, height: 0.65 },
-  { id: 'W16', label: 'W16 (Under-Stair WC High Window)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 5.05, y1: 5.65, sill: 1.32, height: 0.48 },
+  { id: 'W16', label: 'W16 (Sunken Common WC High Window)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 5.05, y1: 5.65, sill: 1.32, height: 0.48 },
 ];
 
 export function computeAreaStats(planId = 'plan1') {
@@ -430,7 +442,8 @@ export function computeAreaStats(planId = 'plan1') {
   const carpetSqM = +roomStats.reduce((s, r) => s + r.areaSqM, 0).toFixed(2);
   const carpetSqFt = +(carpetSqM * 10.76391).toFixed(1);
 
-  const mainFootprintSqM = +(HOUSE.widthM * HOUSE.lengthM).toFixed(2);
+  const houseLengthM = plan.houseLengthM || HOUSE.lengthM;
+  const mainFootprintSqM = +(HOUSE.widthM * houseLengthM).toFixed(2);
   const mainFootprintSqFt = +(mainFootprintSqM * 10.76391).toFixed(1);
 
   const porchSqM = +(HOUSE.porchWidthM * HOUSE.porchDepthM).toFixed(2);
@@ -438,6 +451,12 @@ export function computeAreaStats(planId = 'plan1') {
 
   const totalBuiltSqM = +(mainFootprintSqM + porchSqM).toFixed(2);
   const totalBuiltSqFt = +(totalBuiltSqM * 10.76391).toFixed(1);
+  const wallSqM = +plan.wallAreaSqM.toFixed(2);
+  const wallSqFt = +(wallSqM * 10.76391).toFixed(1);
+  const netIndoorSqM = +(mainFootprintSqM - wallSqM).toFixed(2);
+  const netIndoorSqFt = +(netIndoorSqM * 10.76391).toFixed(1);
+  const netUsableSqM = +(netIndoorSqM + porchSqM).toFixed(2);
+  const netUsableSqFt = +(netUsableSqM * 10.76391).toFixed(1);
   const usedCents = +(totalBuiltSqM / 40.46856).toFixed(3);
   const usedPct = +((totalBuiltSqM / PLOT.areaSqM) * 100).toFixed(1);
 
@@ -448,6 +467,7 @@ export function computeAreaStats(planId = 'plan1') {
 
   return {
     roomStats,
+    houseLengthM,
     carpetSqM,
     carpetSqFt,
     mainFootprintSqM,
@@ -456,6 +476,14 @@ export function computeAreaStats(planId = 'plan1') {
     porchSqFt,
     totalBuiltSqM,
     totalBuiltSqFt,
+    wallThicknessIn: WALL_THICKNESS_IN,
+    wallThicknessM: WALL_THICKNESS_M,
+    wallSqM,
+    wallSqFt,
+    netIndoorSqM,
+    netIndoorSqFt,
+    netUsableSqM,
+    netUsableSqFt,
     usedCents,
     usedPct,
     openSqM,
@@ -473,7 +501,7 @@ export function fmtFeetInches(meters) {
 }
 
 export const LAYOUT_STORAGE_KEY = 'homeplan_edits_v8';
-const LAYOUT_SCHEMA_VERSION = 16;
+const LAYOUT_SCHEMA_VERSION = 19;
 
 function migrateSavedFurniture(items, version) {
   if (version >= 9) return items.map((it) => ({ ...it }));
@@ -536,7 +564,9 @@ export function getPlotHalfWidthAtY(py) {
 }
 
 export const DEFAULT_FURNITURE = [
-  { id: 'f_kitchen_l', type: 'kitchen_u', name: 'U-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ', hx: -1.65, hy: 10.72, w: 3.55, d: 3.32, rotDeg: 0 },
+  { id: 'f_kitchen_hob', type: 'kitchen_hob', name: 'ഹോബ് കൗണ്ടറും ചിമ്മിനിയും', hx: -2.075, hy: 9.36, w: 2.70, d: 0.60, rotDeg: 0, hobOffsetX: 0.075, hobOffsetY: 0, hoodSide: 'south' },
+  { id: 'f_kitchen_sink', type: 'kitchen_sink', name: 'സിങ്ക് കൗണ്ടർ', hx: -3.125, hy: 10.595, w: 0.60, d: 1.87, rotDeg: 0, sinkOffsetX: 0, sinkOffsetY: 0.225, wallSide: 'west' },
+  { id: 'f_kitchen_prep', type: 'kitchen_prep', name: 'തയ്യാറാക്കൽ കൗണ്ടറും പച്ചക്കറി ബോർഡും', hx: -1.55, hy: 12.08, w: 1.65, d: 0.60, rotDeg: 0, boardOffsetX: 0, boardOffsetY: 0, wallSide: 'north' },
   { id: 'f_fridge', type: 'fridge', name: 'അടുക്കള ഫ്രിഡ്ജ്', hx: -0.26, hy: 11.88, w: 0.72, d: 0.74, rotDeg: 0 },
   { id: 'f_dining_6', type: 'dining_set_6', name: 'Extendable 4-to-6-Seater Table', hx: 2.00, hy: 9.55, w: 0.90, d: 1.40, rotDeg: 0 },
   { id: 'f_living_rug', type: 'rug', name: 'Living Area Rug', hx: 2.28, hy: 2.75, w: 1.68, d: 2.15, rotDeg: 0 },
@@ -582,8 +612,9 @@ export const FURNITURE_CATALOG = [
   { type: 'kitchen_bar', name: 'പ്രാതൽ കൗണ്ടറും ഇരിപ്പിടങ്ങളും', w: 1.32, d: 0.58 },
   { type: 'dining_set_6', name: 'Compact Extendable Dining Table (6 Seats)', w: 0.90, d: 1.70 },
   { type: 'fridge', name: 'ഇരട്ടവാതിൽ ഫ്രിഡ്ജ്', w: 0.72, d: 0.74 },
-  { type: 'kitchen_u', name: 'U-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ (West)', w: 3.55, d: 3.32 },
-  { type: 'kitchen_u_ne', name: 'U-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ (NE)', w: 3.15, d: 3.05 },
+  { type: 'kitchen_hob', name: 'ഹോബ് കൗണ്ടറും ചിമ്മിനിയും', w: 0.60, d: 2.30, hobOffsetX: 0, hobOffsetY: 0.05, hoodSide: 'west' },
+  { type: 'kitchen_sink', name: 'സിങ്ക് കൗണ്ടർ', w: 0.60, d: 1.50, sinkOffsetX: 0, sinkOffsetY: -0.10, wallSide: 'east' },
+  { type: 'kitchen_prep', name: 'തയ്യാറാക്കൽ കൗണ്ടറും പച്ചക്കറി ബോർഡും', w: 2.25, d: 0.60, boardOffsetX: -0.525, boardOffsetY: 0, wallSide: 'north' },
   { type: 'kitchen_l', name: 'L-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ', w: 1.92, d: 2.66 },
   { type: 'laundry_set', name: 'Washing Machine + Rack', w: 1.44, d: 0.68 },
   { type: 'plant', name: 'Potted Plant', w: 0.48, d: 0.48 },
@@ -593,6 +624,17 @@ export const FURNITURE_CATALOG = [
 
 // ==================== PLAN 2: EQUAL 130.6 SQ.FT BEDROOMS + NORTH-EAST OPEN KITCHEN ====================
 const ROOMS_PLAN2_OVERRIDES = {
+  living: {
+    notes: 'Open living room and foyer with clear west passage to dining, east-wall seating under W1, SE desktop workstation, built-in timber library partition wall, and direct NE corner access to the sunken guest WC.',
+  },
+  common_bath: {
+    name: 'Sunken Guest Common WC',
+    shortName: 'Guest WC (-0.32m)',
+    notes: 'Compact 1.10 × 1.25 m guest WC in the living-room corner, with floor sunken 0.32 m below plinth level (step down inside D7).',
+  },
+  staircase: {
+    notes: 'Plan 2 uses the compact 1.56 m diameter spiral stair to the terrace. It stays north of the sunken corner WC and leaves the west 0.95 m walking route clear.',
+  },
   dining: {
     x0: 0.30,
     x1: 3.45,
@@ -605,26 +647,26 @@ const ROOMS_PLAN2_OVERRIDES = {
     x1: 3.45,
     y0: 11.25,
     y1: 14.30,
-    notes: 'North-east U-shaped Open Kitchen (3.15 × 3.05 m): left counter hob, right window sink under W3/W4, fridge by entry, and open NW passage to Laundry & Store.',
+    notes: 'വടക്കുകിഴക്കൻ U-രൂപ തുറന്ന അടുക്കള. ഇടത് ഹോബ്–ചിമ്മിനി കൗണ്ടർ, വലത് ജനലിനടിയിലെ സിങ്ക് കൗണ്ടർ, വടക്കൻ തയ്യാറാക്കൽ/പച്ചക്കറി ബോർഡ് കൗണ്ടർ, പ്രവേശനത്തിനരികിലെ ഫ്രിഡ്ജ് എന്നിവ പ്രത്യേകം നീക്കാവുന്നതാണ്. വടക്കുപടിഞ്ഞാറൻ തുറപ്പിലൂടെ ലോൺട്രിയിലേക്കുള്ള വഴി തുറന്നിരിക്കും. ഭിത്തി കനം കുറച്ചുള്ള ഉള്ളളവുകൾ പട്ടികയിൽ കാണാം.',
   },
   kids_room: {
     x0: -3.45,
     x1: 0.15,
     y0: 9.0334,
-    y1: 12.40,
-    notes: 'Bedroom 3 in the west private wing (3.60 × 3.37 m, matching Bedrooms 1 and 2 in size); directly followed by Bath 3 and Laundry/Storage.',
+    y1: 12.423,
+    notes: 'Bedroom 3 in the west private wing, sized to match Bedrooms 1 and 2; directly followed by Bath 3 and Laundry/Storage.',
   },
   bath_3: {
     x0: -3.45,
     x1: -1.70,
-    y0: 12.50,
+    y0: 12.523,
     y1: 14.30,
-    notes: 'Ensuite Bath 3 (1.75 × 1.80 m) at the NW corner, matching Baths 1 and 2, with rear window W8 and west ventilator V2.',
+    notes: 'Ensuite Bath 3 at the NW corner, matching Baths 1 and 2 in clear internal size, with rear window W8 and west ventilator V2.',
   },
   laundry_storage: {
     x0: -1.60,
     x1: 0.15,
-    y0: 12.50,
+    y0: 12.523,
     y1: 14.30,
     notes: 'Laundry & Storage beside Bath 3; opens directly into the NE Kitchen and exits to the rear yard via D6.',
   },
@@ -664,7 +706,9 @@ export const WINDOWS_PLAN2 = WINDOWS
   ]);
 
 const FURNITURE_PLAN2_REPLACE = {
-  f_kitchen_l: { id: 'f_kitchen_l', type: 'kitchen_u_ne', name: 'U-ആകൃതിയിലുള്ള അടുക്കള കൗണ്ടർ', hx: 1.875, hy: 12.775, w: 3.15, d: 3.05, rotDeg: 0 },
+  f_kitchen_hob: { id: 'f_kitchen_hob', type: 'kitchen_hob', name: 'ഹോബ് കൗണ്ടറും ചിമ്മിനിയും', hx: 0.60, hy: 12.55, w: 0.60, d: 2.30, rotDeg: 0, hobOffsetX: 0, hobOffsetY: 0.05, hoodSide: 'west' },
+  f_kitchen_sink: { id: 'f_kitchen_sink', type: 'kitchen_sink', name: 'സിങ്ക് കൗണ്ടർ', hx: 3.15, hy: 12.95, w: 0.60, d: 1.50, rotDeg: 0, sinkOffsetX: 0, sinkOffsetY: -0.10, wallSide: 'east' },
+  f_kitchen_prep: { id: 'f_kitchen_prep', type: 'kitchen_prep', name: 'തയ്യാറാക്കൽ കൗണ്ടറും പച്ചക്കറി ബോർഡും', hx: 2.325, hy: 14.00, w: 2.25, d: 0.60, rotDeg: 0, boardOffsetX: -0.525, boardOffsetY: 0, wallSide: 'north' },
   f_fridge: { id: 'f_fridge', type: 'fridge', name: 'അടുക്കള ഫ്രിഡ്ജ്', hx: 1.70, hy: 11.70, w: 0.72, d: 0.74, rotDeg: 0 },
   f_kids_bunk1: { id: 'f_kids_bunk1', type: 'queen_bed', name: 'Bedroom 3 Queen Bed (75"×60")', hx: -2.40, hy: 10.92, w: 2.05, d: 1.62, rotDeg: 0, colorKey: 'kidsBlanket1' },
   f_kids_desk1: { id: 'f_kids_desk1', type: 'desk', name: 'Bedroom 3 Study Desk 1', hx: -0.20, hy: 11.80, w: 0.60, d: 0.84, rotDeg: 0 },
@@ -678,6 +722,91 @@ export const DEFAULT_FURNITURE_PLAN2 = DEFAULT_FURNITURE
   .map((it) => FURNITURE_PLAN2_REPLACE[it.id] || { ...it })
   .concat([{ id: 'f_kids_desk2', type: 'desk', name: 'Bedroom 3 Study Desk 2', hx: -0.20, hy: 10.75, w: 0.60, d: 0.84, rotDeg: 0 }]);
 
+// ==================== PLAN 3: DUPLICATE OF PLAN 1 AS COMPACT 2-BEDROOM RECTANGLE ====================
+const PLAN3_REMOVED_ROOMS = new Set(['kids_room', 'bath_3', 'laundry_storage']);
+
+const ROOMS_PLAN3_OVERRIDES = {
+  staircase: {
+    name: 'Stair Hall (To First Floor / Terrace)',
+    shortName: 'Stairs / Landing',
+    notes: 'Switchback stair rises from the ground floor to the first floor and continues through the aligned stairwell opening to the terrace.',
+  },
+  dining: {
+    x0: 0.30,
+    x1: 3.45,
+    y0: 8.05,
+    y1: 12.40,
+    notes: 'Expanded bright dining zone (3.15 × 4.35 m) extending north to align flush with the West Kitchen for a complete rectangular footprint; opens west into the Kitchen via D_KITCH with east window W2 and north window W4.',
+  },
+  kitchen: {
+    notes: 'പടിഞ്ഞാറൻ വിങ്ങിലെ U-രൂപ അടുക്കള. ഹോബ്–ചിമ്മിനി കൗണ്ടർ, W7 ജനലിനടിയിലെ സിങ്ക് കൗണ്ടർ, തയ്യാറാക്കൽ/പച്ചക്കറി ബോർഡ് കൗണ്ടർ എന്നീ മൂന്ന് ഭാഗങ്ങളും ഫ്രിഡ്ജും വേർതിരിച്ച് നീക്കാം. ഡൈനിംഗിൽ നിന്ന് D_KITCH വഴിയും വടക്കുപടിഞ്ഞാറ് D6 വഴി പിൻവശത്തെ മുറ്റത്തേക്കും പ്രവേശനം.',
+  },
+};
+
+export const ROOMS_PLAN3 = ROOMS
+  .filter((r) => !PLAN3_REMOVED_ROOMS.has(r.id))
+  .map((r) => (ROOMS_PLAN3_OVERRIDES[r.id] ? { ...r, ...ROOMS_PLAN3_OVERRIDES[r.id] } : r));
+
+const WALLS_PLAN3_REMOVED = new Set(['part_bed3_service', 'part_bath3_laundry', 'part_din_bed3']);
+const WALLS_PLAN3_REPLACE = {
+  ext_north: { id: 'ext_north', x0: -3.65, y0: 12.40, x1: 3.65, y1: 12.60, exterior: true },
+  ext_west: { id: 'ext_west', x0: -3.65, y0: 0.20, x1: -3.45, y1: 12.40, exterior: true },
+  ext_east: { id: 'ext_east', x0: 3.45, y0: 0.20, x1: 3.65, y1: 12.40, exterior: true },
+  spine_south: { id: 'spine_south', x0: 0.15, y0: 0.20, x1: 0.30, y1: 12.40, exterior: false },
+};
+
+export const WALLS_PLAN3 = WALLS
+  .filter((w) => !WALLS_PLAN3_REMOVED.has(w.id))
+  .map((w) => WALLS_PLAN3_REPLACE[w.id] || w);
+
+const DOORS_PLAN3_REMOVED = new Set(['D4', 'D5', 'D8']);
+const DOORS_PLAN3_REPLACE = {
+  D6: {
+    id: 'D6',
+    label: 'D6 (Kitchen to Rear Yard)',
+    wallId: 'ext_north',
+    orientation: 'H',
+    x0: -3.28,
+    x1: -2.43,
+    y: 12.50,
+    thickness: 0.20,
+    height: 2.10,
+    swingDir: '+y',
+    hingeEnd: 'end',
+  },
+};
+
+export const DOORS_PLAN3 = DOORS
+  .filter((d) => !DOORS_PLAN3_REMOVED.has(d.id))
+  .map((d) => DOORS_PLAN3_REPLACE[d.id] || d);
+
+const WINDOWS_PLAN3_REMOVED = new Set(['W3', 'V2']);
+const WINDOWS_PLAN3_REPLACE = {
+  W2: { id: 'W2', label: 'W2 (Dining East)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 9.10, y1: 11.35, sill: 0.85, height: 1.35 },
+  W4: { id: 'W4', label: 'W4 (Dining North)', wallId: 'ext_north', orientation: 'H', x0: 1.15, x1: 2.65, y: 12.50, sill: 0.85, height: 1.35 },
+  W8: { id: 'W8', label: 'W8 (അടുക്കള വടക്ക്)', wallId: 'ext_north', orientation: 'H', x0: -2.15, x1: -0.95, y: 12.50, sill: 1.05, height: 1.15 },
+};
+
+export const WINDOWS_PLAN3 = WINDOWS
+  .filter((w) => !WINDOWS_PLAN3_REMOVED.has(w.id))
+  .map((w) => WINDOWS_PLAN3_REPLACE[w.id] || w);
+
+const FURNITURE_PLAN3_REMOVED = new Set([
+  'f_kids_bunk1',
+  'f_kids_desk1',
+  'f_kids_ward1',
+  'f_bath3_wc',
+  'f_bath3_sink',
+  'f_laundry_set',
+]);
+const FURNITURE_PLAN3_REPLACE = {
+  f_dining_6: { id: 'f_dining_6', type: 'dining_set_6', name: 'Extendable 6-Seater Dining Table', hx: 1.92, hy: 10.25, w: 0.95, d: 1.70, rotDeg: 0 },
+};
+
+export const DEFAULT_FURNITURE_PLAN3 = DEFAULT_FURNITURE
+  .filter((it) => !FURNITURE_PLAN3_REMOVED.has(it.id))
+  .map((it) => FURNITURE_PLAN3_REPLACE[it.id] || { ...it });
+
 export const ACTIVE_PLAN_STORAGE_KEY = 'homeplan_active_plan';
 
 export const PLANS = {
@@ -686,6 +815,7 @@ export const PLANS = {
     title: 'Plan 1',
     badge: 'Plan 1 • West Kitchen (130.6 sf) + NE Bed 3 (103.4 sf)',
     storageKey: 'homeplan_edits_v8_plan1',
+    houseLengthM: 14.50,
     rooms: ROOMS,
     walls: WALLS,
     doors: DOORS,
@@ -697,16 +827,45 @@ export const PLANS = {
     title: 'Plan 2',
     badge: 'Plan 2 • Equal Bedrooms (130.6 sf) + NE Kitchen (103.4 sf)',
     storageKey: 'homeplan_edits_v8_plan2',
+    houseLengthM: 14.50,
     rooms: ROOMS_PLAN2,
     walls: WALLS_PLAN2,
     doors: DOORS_PLAN2,
     windows: WINDOWS_PLAN2,
     defaultFurniture: DEFAULT_FURNITURE_PLAN2,
   },
+  plan3: {
+    id: 'plan3',
+    title: 'Plan 3',
+    badge: 'Plan 3 • Ground: 2 Bed / First: 3 Ensuite Beds (7.30 × 12.60 m)',
+    storageKey: 'homeplan_edits_v8_plan3',
+    houseLengthM: 12.60,
+    rooms: ROOMS_PLAN3,
+    walls: WALLS_PLAN3,
+    doors: DOORS_PLAN3,
+    windows: WINDOWS_PLAN3,
+    defaultFurniture: DEFAULT_FURNITURE_PLAN3,
+  },
 };
 
 export function getPlanSpec(planId = 'plan1') {
-  return PLANS[planId] || PLANS.plan1;
+  const plan = PLANS[planId] || PLANS.plan1;
+  if (!plan._wallAdjusted) {
+    const wallLengthM = plan.houseLengthM || HOUSE.lengthM;
+    const originalWalls = plan.walls;
+    const walls = normalizeWallThickness(originalWalls, wallLengthM);
+    plan.rooms = alignRoomsToWalls(plan.rooms, originalWalls, walls);
+    plan.doors = alignOpeningsToWalls(plan.doors, walls);
+    plan.windows = alignOpeningsToWalls(plan.windows, walls);
+    plan.walls = walls;
+    plan.wallThicknessM = WALL_THICKNESS_M;
+    plan.wallAreaSqM = wallFootprintArea(walls, {
+      bounds: { x0: -HOUSE.widthM / 2, x1: HOUSE.widthM / 2, y0: 0, y1: wallLengthM },
+      exclusions: doorOpeningExclusions(plan.doors),
+    });
+    plan._wallAdjusted = true;
+  }
+  return plan;
 }
 
 export function getActivePlanId() {
@@ -753,7 +912,13 @@ export function loadLayoutState(planId = 'plan1') {
       const commonBathRepositioned = savedVersion < 14;
       const kitchenReconfigured = savedVersion < 15;
       const rearWingSwapped = plan.id === 'plan1' && savedVersion < 16;
+      const kitchenSplit = savedVersion < 17;
+      const spiralStairReconfigured = (plan.id === 'plan1' && savedVersion < 18) || (plan.id === 'plan2' && savedVersion < 19);
       const hasSavedFurniture = Array.isArray(parsed?.furniture);
+      const oldKitchenItem = hasSavedFurniture ? parsed.furniture.find((item) => item.id === 'f_kitchen_l') : null;
+      const legacyKitchenDefault = plan.id === 'plan2'
+        ? { hx: 1.875, hy: 12.775, w: 3.15, d: 3.05, rotDeg: 0 }
+        : { hx: -1.65, hy: 10.72, w: 3.55, d: 3.32, rotDeg: 0 };
       const migratedBathHx = architectureShiftX ? oldBathHx - 0.125 : oldBathHx;
       const commonBathHx = commonBathRepositioned ? DEFAULT_ARCHITECTURE.commonBath.hx
         : commonBathRedesigned ? Math.max(1.775, Math.min(2.30, migratedBathHx - 0.05)) : migratedBathHx;
@@ -777,8 +942,8 @@ export function loadLayoutState(planId = 'plan1') {
       const savedFurniture = hasSavedFurniture
         ? migrateSavedFurniture(parsed.furniture, savedVersion)
         : defaults.map((it) => ({ ...it }));
-      const rearResetIds = ['f_kitchen_l', 'f_fridge', 'f_kids_bunk1', 'f_kids_desk1', 'f_kids_ward1', 'f_bath3_wc', 'f_bath3_sink', 'f_laundry_set'];
-      const furniture = savedFurniture.filter((item) => item.id !== 'f_cbath_sink' && !(rearWingSwapped && item.id === 'f_kids_desk2')).map((item) => {
+      const rearResetIds = ['f_kitchen_hob', 'f_kitchen_sink', 'f_kitchen_prep', 'f_fridge', 'f_kids_bunk1', 'f_kids_desk1', 'f_kids_ward1', 'f_bath3_wc', 'f_bath3_sink', 'f_laundry_set'];
+      let furniture = savedFurniture.filter((item) => item.id !== 'f_cbath_sink' && item.id !== 'f_kitchen_l' && !(rearWingSwapped && item.id === 'f_kids_desk2')).map((item) => {
         let moved = architectureShiftX && item.id === 'f_cbath_wc'
           ? { ...item, hx: +(item.hx - 0.125).toFixed(2) }
           : { ...item };
@@ -798,6 +963,31 @@ export function loadLayoutState(planId = 'plan1') {
         }
         return moved;
       });
+      if (kitchenSplit) {
+        const source = oldKitchenItem && !kitchenReconfigured && !rearWingSwapped ? oldKitchenItem : legacyKitchenDefault;
+        const scaleX = Number.isFinite(source.w) && source.w > 0 ? source.w / legacyKitchenDefault.w : 1;
+        const scaleY = Number.isFinite(source.d) && source.d > 0 ? source.d / legacyKitchenDefault.d : 1;
+        const angle = (Number.isFinite(source.rotDeg) ? source.rotDeg : 0) * Math.PI / 180;
+        const kitchenParts = defaults.filter((item) => ['f_kitchen_hob', 'f_kitchen_sink', 'f_kitchen_prep'].includes(item.id));
+        kitchenParts.forEach((part) => {
+          const dx = (part.hx - legacyKitchenDefault.hx) * scaleX * (source.flipX ? -1 : 1);
+          const dy = (part.hy - legacyKitchenDefault.hy) * scaleY;
+          const migrated = {
+            ...part,
+            hx: +(source.hx + dx * Math.cos(angle) - dy * Math.sin(angle)).toFixed(3),
+            hy: +(source.hy + dx * Math.sin(angle) + dy * Math.cos(angle)).toFixed(3),
+            w: +(part.w * scaleX).toFixed(3),
+            d: +(part.d * scaleY).toFixed(3),
+            rotDeg: (Number.isFinite(source.rotDeg) ? source.rotDeg : 0) + (part.rotDeg || 0),
+            flipX: Boolean(source.flipX),
+          };
+          ['hobOffsetX', 'sinkOffsetX', 'boardOffsetX'].forEach((key) => { if (Number.isFinite(migrated[key])) migrated[key] *= scaleX; });
+          ['hobOffsetY', 'sinkOffsetY', 'boardOffsetY'].forEach((key) => { if (Number.isFinite(migrated[key])) migrated[key] *= scaleY; });
+          const existingIndex = furniture.findIndex((item) => item.id === migrated.id);
+          if (existingIndex >= 0) furniture[existingIndex] = migrated;
+          else furniture.push(migrated);
+        });
+      }
       if (commonBathRepositioned) {
         ['f_cbath_wc', 'f_cbath_tap', 'f_sectional', 'f_single_seat', 'f_coffee_tbl', 'f_library', 'f_desktop', 'f_living_rug'].forEach((id) => {
           if (furniture.some((item) => item.id === id)) return;
@@ -820,9 +1010,9 @@ export function loadLayoutState(planId = 'plan1') {
         },
         architecture: {
           stair: {
-            hx: commonBathRepositioned ? DEFAULT_ARCHITECTURE.stair.hx
+            hx: commonBathRepositioned || spiralStairReconfigured ? DEFAULT_ARCHITECTURE.stair.hx
               : architectureShiftX ? Math.max(2.30, Math.min(2.40, oldStairHx - 0.10)) : oldStairHx,
-            hy: commonBathRepositioned ? DEFAULT_ARCHITECTURE.stair.hy
+            hy: commonBathRepositioned || spiralStairReconfigured ? DEFAULT_ARCHITECTURE.stair.hy
               : Number.isFinite(parsed?.architecture?.stair?.hy) ? parsed.architecture.stair.hy : DEFAULT_ARCHITECTURE.stair.hy,
           },
           commonBath: {

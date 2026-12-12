@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
-  PLOT, HOUSE, PORCH, TERRACE_OPENING,
+  PLOT, HOUSE, PORCH, TERRACE_OPENING, SPIRAL_STAIR,
   DEFAULT_ARCHITECTURE, FURNITURE_CATALOG, getPlotHalfWidthAtY, loadLayoutState, saveLayoutState, resetLayoutState,
   computeAreaStats, fmtFeetInches, getActivePlanId, setActivePlanId, getPlanSpec,
 } from './planData.js';
+import { PLAN3_UPPER_FLOOR, getStructuralGrid } from './structureData.js';
 import { initPWA } from './pwa.js';
 
 initPWA('btn-install-app');
@@ -118,6 +119,8 @@ function pushUndo() {
 
 const state = {
   mirrorX: false,
+  buildingView: 'all', // 'ground' | 'upper' | 'all'
+  showStructure: false,
   roofMode: 'full', // 'full' (Open Terrace) | 'cutaway' (Ghost) | 'wire' | 'off'
   showYard: true,
   showFurniture: true,
@@ -360,9 +363,11 @@ const FLOOR_MATS = {
 // Groups
 const siteGroup = new THREE.Group();
 const houseGroup = new THREE.Group();
+const upperFloorGroup = new THREE.Group();
 const roofGroup = new THREE.Group();
+const structureGroup = new THREE.Group();
 const furnitureGroup = new THREE.Group();
-scene.add(siteGroup, houseGroup, roofGroup, furnitureGroup);
+scene.add(siteGroup, houseGroup, upperFloorGroup, roofGroup, structureGroup, furnitureGroup);
 
 // Interactive floor meshes for room click selection
 const clickableFloors = [];
@@ -387,6 +392,156 @@ function addHouseBox(parent, hx0, hx1, hy0, hy1, yBot, yTop, mat, castShadow = t
   mesh.receiveShadow = receiveShadow;
   parent.add(mesh);
   return mesh;
+}
+
+function buildPlan3UpperFloor() {
+  upperFloorGroup.clear();
+  if (currentPlanId !== 'plan3') return;
+  const baseY = HOUSE.plinthHeightM + HOUSE.wallHeightM;
+  const slabT = 0.18;
+  const wallH = HOUSE.wallHeightM;
+  const op = PLAN3_UPPER_FLOOR.stairOpening;
+  [
+    [-3.65, 3.65, 0.00, op.y0],
+    [-3.65, 3.65, op.y1, PLAN3_UPPER_FLOOR.lengthM],
+    [-3.65, op.x0, op.y0, op.y1],
+    [op.x1, 3.65, op.y0, op.y1],
+  ].forEach(([x0, x1, y0, y1]) => {
+    if (x1 - x0 > 0.01 && y1 - y0 > 0.01) addHouseBox(upperFloorGroup, x0, x1, y0, y1, baseY - slabT, baseY, MATS.plinth, true, true);
+  });
+
+  const floorMaterial = {
+    '#e2ecdf': FLOOR_MATS.wood_light,
+    '#eae0f0': FLOOR_MATS.wood_light,
+    '#d4ebf2': FLOOR_MATS.tile_bath,
+    '#ebe4d6': FLOOR_MATS.tile_warm,
+    '#e5ead8': FLOOR_MATS.tile_warm,
+    '#efe7d6': FLOOR_MATS.tile_slate,
+  };
+  PLAN3_UPPER_FLOOR.rooms.forEach((room) => {
+    addHouseBox(upperFloorGroup, room.x0, room.x1, room.y0, room.y1, baseY + 0.002, baseY + 0.025, floorMaterial[room.color] || FLOOR_MATS.tile_warm, false, true);
+  });
+
+  const upperOpenings = [...PLAN3_UPPER_FLOOR.doors, ...PLAN3_UPPER_FLOOR.windows];
+  PLAN3_UPPER_FLOOR.walls.forEach((wall) => {
+    const horizontal = (wall.x1 - wall.x0) >= (wall.y1 - wall.y0);
+    const s0 = horizontal ? wall.x0 : wall.y0;
+    const s1 = horizontal ? wall.x1 : wall.y1;
+    const openings = upperOpenings.filter((opening) => opening.wallId === wall.id)
+      .map((opening) => ({ opening, start: horizontal ? opening.x0 : opening.y0, end: horizontal ? opening.x1 : opening.y1 }))
+      .sort((a, b) => a.start - b.start);
+    const emit = (a, b, bottom = baseY, top = baseY + wallH) => {
+      if (b - a < 0.01 || top - bottom < 0.01) return;
+      if (horizontal) addHouseBox(upperFloorGroup, a, b, wall.y0, wall.y1, bottom, top, wall.exterior ? MATS.extWall : MATS.intWall);
+      else addHouseBox(upperFloorGroup, wall.x0, wall.x1, a, b, bottom, top, wall.exterior ? MATS.extWall : MATS.intWall);
+    };
+    let cursor = s0;
+    openings.forEach(({ opening, start, end }) => {
+      emit(cursor, start);
+      if (opening.sill !== undefined) {
+        emit(start, end, baseY, baseY + opening.sill);
+        emit(start, end, baseY + opening.sill + opening.height, baseY + wallH);
+        if (horizontal) addHouseBox(upperFloorGroup, start, end, wall.y0 + 0.035, wall.y1 - 0.035, baseY + opening.sill + 0.08, baseY + opening.sill + opening.height - 0.08, MATS.glass, false, false);
+        else addHouseBox(upperFloorGroup, wall.x0 + 0.035, wall.x1 - 0.035, start, end, baseY + opening.sill + 0.08, baseY + opening.sill + opening.height - 0.08, MATS.glass, false, false);
+      } else {
+        emit(start, end, baseY + 2.10, baseY + wallH);
+      }
+      cursor = Math.max(cursor, end);
+    });
+    emit(cursor, s1);
+  });
+
+  PLAN3_UPPER_FLOOR.beds.forEach((bed) => {
+    addHouseBox(upperFloorGroup, bed.x0 - 0.04, bed.x1 + 0.04, bed.y0 - 0.04, bed.y1 + 0.04, baseY + 0.03, baseY + 0.14, MATS.woodMed, true, false);
+    addHouseBox(upperFloorGroup, bed.x0, bed.x1, bed.y0, bed.y1, baseY + 0.14, baseY + 0.30, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 }), false, true);
+    addHouseBox(upperFloorGroup, bed.x0 + 0.12, bed.x1 - 0.12, bed.y0 + 0.12, bed.y0 + 0.50, baseY + 0.30, baseY + 0.36, new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.9 }), false, false);
+  });
+  PLAN3_UPPER_FLOOR.fixtures.forEach((fixture) => {
+    const porcelain = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28 });
+    addHouseBox(upperFloorGroup, fixture.x0, fixture.x1, fixture.y0, fixture.y1, baseY + 0.03, baseY + 0.27, porcelain, false, true);
+  });
+
+  // Mark the vertical plumbing and mechanical vent routes at the wet rooms.
+  const stack = PLAN3_UPPER_FLOOR.wetStack;
+  const stackWorld = houseToWorld((stack.x0 + stack.x1) / 2, (stack.y0 + stack.y1) / 2);
+  const pipeH = wallH * 2 + HOUSE.plinthHeightM;
+  const soilPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, pipeH, 12), new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65 }));
+  soilPipe.position.set(stackWorld.x, pipeH / 2 + 0.05, stackWorld.z);
+  upperFloorGroup.add(soilPipe);
+  const duct = PLAN3_UPPER_FLOOR.bath2Vent;
+  const ductWorld = houseToWorld((duct.x0 + duct.x1) / 2, (duct.y0 + duct.y1) / 2);
+  const ductH = wallH + 0.55;
+  const ventPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, ductH, 10), new THREE.MeshStandardMaterial({ color: 0x0e7490, roughness: 0.7 }));
+  ventPipe.position.set(ductWorld.x, baseY + ductH / 2, ductWorld.z);
+  upperFloorGroup.add(ventPipe);
+
+  // Guard the open stairwell; keep the south-side arrival gap clear.
+  const guardBase = baseY + 0.025, guardTop = baseY + 1.02;
+  [
+    [op.x0 - 0.04, op.x0 + 0.035, op.y0, op.y1],
+    [op.x1 - 0.035, op.x1 + 0.04, op.y0, op.y1],
+    [op.x0, op.x1, op.y1 - 0.035, op.y1 + 0.04],
+    [op.x0, 2.25, op.y0 - 0.04, op.y0 + 0.035],
+  ].forEach(([x0, x1, y0, y1]) => addHouseBox(upperFloorGroup, x0, x1, y0, y1, guardBase, guardTop, MATS.frame, false, false));
+
+  // Continue the Plan 3 switchback stair from the first-floor landing to the terrace.
+  const rise = wallH / 16;
+  for (let i = 0; i < 4; i++) {
+    const y0 = 6.05 + i * 0.25;
+    addHouseBox(upperFloorGroup, 1.25, 2.25, y0, y0 + 0.25, baseY + i * rise, baseY + (i + 1) * rise, MATS.woodMed);
+  }
+  addHouseBox(upperFloorGroup, 1.25, 2.25, 7.05, 8.05, baseY + 4 * rise, baseY + 5 * rise, MATS.woodMed);
+  addHouseBox(upperFloorGroup, 2.25, 3.45, 7.55, 8.05, baseY + 5 * rise, baseY + 6 * rise, MATS.woodMed);
+  addHouseBox(upperFloorGroup, 2.35, 3.45, 7.05, 7.55, baseY + 6 * rise, baseY + 7 * rise, MATS.woodMed);
+  for (let i = 0; i < 9; i++) {
+    const yTop = 7.05 - i * 0.25;
+    const h = (8 + i) * rise;
+    addHouseBox(upperFloorGroup, 2.35, 3.45, yTop - 0.25, yTop, baseY + h - rise, baseY + h, MATS.woodMed);
+  }
+  addHouseBox(upperFloorGroup, 2.35, 3.45, 4.80, 5.05, baseY + wallH - 0.14, baseY + wallH, MATS.woodMed);
+}
+
+function buildStructuralFrame() {
+  structureGroup.clear();
+  const length = activePlan.houseLengthM || HOUSE.lengthM;
+  const grid = getStructuralGrid(currentPlanId, length);
+  const colMat = new THREE.MeshStandardMaterial({ color: 0x0891b2, metalness: 0.25, roughness: 0.52 });
+  const beamMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.18, roughness: 0.58 });
+  const lower = HOUSE.plinthHeightM;
+  const mid = HOUSE.plinthHeightM + HOUSE.wallHeightM;
+  const upper = mid + HOUSE.wallHeightM;
+  const top = currentPlanId === 'plan3' ? upper : mid;
+  const elevations = currentPlanId === 'plan3' ? [mid, upper] : [mid];
+  const colSize = 0.20;
+  grid.xAxes.forEach((xAxis) => grid.yAxes.forEach((yAxis) => {
+    addHouseBox(structureGroup, xAxis.x - colSize / 2, xAxis.x + colSize / 2, yAxis.y - colSize / 2, yAxis.y + colSize / 2, lower, top, colMat, false, false);
+  }));
+  elevations.forEach((elevation) => {
+    const beamBot = elevation - 0.12, beamTop = elevation + 0.06;
+    grid.yAxes.forEach((yAxis) => {
+      for (let i = 0; i < grid.xAxes.length - 1; i++) {
+        const x0 = grid.xAxes[i].x, x1 = grid.xAxes[i + 1].x;
+        if (yAxis.y > grid.stairOpening.y0 && yAxis.y < grid.stairOpening.y1 && x0 < grid.stairOpening.x1 && x1 > grid.stairOpening.x0) {
+          if (grid.stairOpening.x0 > x0) addHouseBox(structureGroup, x0, Math.min(x1, grid.stairOpening.x0), yAxis.y - 0.09, yAxis.y + 0.09, beamBot, beamTop, beamMat, false, false);
+          if (grid.stairOpening.x1 < x1) addHouseBox(structureGroup, Math.max(x0, grid.stairOpening.x1), x1, yAxis.y - 0.09, yAxis.y + 0.09, beamBot, beamTop, beamMat, false, false);
+        } else {
+          addHouseBox(structureGroup, x0, x1, yAxis.y - 0.09, yAxis.y + 0.09, beamBot, beamTop, beamMat, false, false);
+        }
+      }
+    });
+    grid.xAxes.forEach((xAxis) => {
+      for (let i = 0; i < grid.yAxes.length - 1; i++) {
+        addHouseBox(structureGroup, xAxis.x - 0.09, xAxis.x + 0.09, grid.yAxes[i].y, grid.yAxes[i + 1].y, beamBot, beamTop, beamMat, false, false);
+      }
+    });
+    const op = grid.stairOpening;
+    [
+      [op.x0 - 0.09, op.x1 + 0.09, op.y0 - 0.09, op.y0 + 0.09],
+      [op.x0 - 0.09, op.x1 + 0.09, op.y1 - 0.09, op.y1 + 0.09],
+      [op.x0 - 0.09, op.x0 + 0.09, op.y0, op.y1],
+      [op.x1 - 0.09, op.x1 + 0.09, op.y0, op.y1],
+    ].forEach(([x0, x1, y0, y1]) => addHouseBox(structureGroup, x0, x1, y0, y1, beamBot, beamTop, new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.6 }), false, false));
+  });
 }
 
 // Build Site & Trapezoidal Plot (5.735 cents)
@@ -601,15 +756,16 @@ function buildHouse() {
 
   const P = HOUSE.plinthHeightM;
   const WH = HOUSE.wallHeightM;
+  const houseLen = activePlan.houseLengthM || HOUSE.lengthM;
   const cbDelta = archDelta('commonBath');
   const cbDrop = 0.32;
   const cbX0 = 2.35 + cbDelta.x, cbX1 = 3.45 + cbDelta.x;
   const cbY0 = 4.80 + cbDelta.y, cbY1 = 6.05 + cbDelta.y;
 
-  // Main Plinth carved around the sunken under-stair Common WC pit (-0.32 m)
+  // Main plinth carved around the sunken guest Common WC pit (-0.32 m)
   [
     [-3.65, 3.65, 0.0, cbY0],
-    [-3.65, 3.65, cbY1, 14.50],
+    [-3.65, 3.65, cbY1, houseLen],
     [-3.65, cbX0, cbY0, cbY1],
     [cbX1, 3.65, cbY0, cbY1],
   ].forEach(([x0, x1, y0, y1]) => {
@@ -875,7 +1031,76 @@ function buildHouse() {
   const stairP = P + 0.02;
   const stairDelta = archDelta('stair');
   const stepRun = 0.25;
-  const rise = HOUSE.wallHeightM / 17;
+  const rise = HOUSE.wallHeightM / 16;
+  if (currentPlanId === 'plan1' || currentPlanId === 'plan2') {
+    const cx = SPIRAL_STAIR.hx + stairDelta.x;
+    const cy = SPIRAL_STAIR.hy + stairDelta.y;
+    const outerR = SPIRAL_STAIR.radiusM;
+    const innerR = 0.13;
+    const treadCount = SPIRAL_STAIR.treadCount;
+    const spiralRise = (WH - 0.02) / treadCount;
+    const startAngle = Math.PI;
+    const center = houseToWorld(cx, cy);
+    const stepAngle = Math.PI * 2 / treadCount;
+
+    // Seventeen radial treads wrap one turn around a compact central support post.
+    for (let i = 0; i < treadCount; i++) {
+      const a0 = startAngle + i * stepAngle;
+      const a1 = startAngle + (i + 1) * stepAngle;
+      const shape = new THREE.Shape();
+      shape.moveTo(innerR * Math.cos(a0), innerR * Math.sin(a0));
+      shape.lineTo(outerR * Math.cos(a0), outerR * Math.sin(a0));
+      shape.absarc(0, 0, outerR, a0, a1, false);
+      shape.lineTo(innerR * Math.cos(a1), innerR * Math.sin(a1));
+      shape.absarc(0, 0, innerR, a1, a0, true);
+      shape.closePath();
+      const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.085, bevelEnabled: false, curveSegments: 8 });
+      geometry.rotateX(-Math.PI / 2);
+      const tread = new THREE.Mesh(geometry, i % 2 ? MATS.woodMed : MATS.woodLight);
+      tread.position.set(center.x, stairP + (i + 1) * spiralRise - 0.085, center.z);
+      tread.scale.x = state.mirrorX ? -1 : 1;
+      tread.castShadow = true;
+      tread.receiveShadow = true;
+      houseGroup.add(tread);
+    }
+
+    const postHeight = WH - 0.02;
+    const centerPost = new THREE.Mesh(new THREE.CylinderGeometry(innerR * 0.85, innerR * 0.85, postHeight, 24), MATS.frame);
+    centerPost.position.set(center.x, stairP + postHeight / 2, center.z);
+    centerPost.castShadow = true;
+    centerPost.receiveShadow = true;
+    houseGroup.add(centerPost);
+
+    function addSpiralHandrail(radius) {
+      const points = [];
+      const segments = treadCount * 5;
+      const startT = 0.14, endT = 0.86;
+      for (let i = 0; i <= segments; i++) {
+        const t = startT + (i / segments) * (endT - startT);
+        const angle = startAngle + t * Math.PI * 2;
+        const p = houseToWorld(cx + radius * Math.cos(angle), cy + radius * Math.sin(angle));
+        points.push(new THREE.Vector3(p.x, stairP + t * postHeight + 0.94, p.z));
+      }
+      const curve = new THREE.CatmullRomCurve3(points);
+      const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, 0.022, 8, false), MATS.frame);
+      rail.castShadow = true;
+      houseGroup.add(rail);
+    }
+    addSpiralHandrail(outerR - 0.08);
+    addSpiralHandrail(innerR + 0.07);
+
+    // Light vertical balusters support the outer handrail along the full turn.
+    for (let i = 2; i < treadCount - 3; i += 2) {
+      const t = (i + 1) / treadCount;
+      const angle = startAngle + t * Math.PI * 2;
+      const p = houseToWorld(cx + (outerR - 0.08) * Math.cos(angle), cy + (outerR - 0.08) * Math.sin(angle));
+      const treadY = stairP + t * postHeight;
+      const baluster = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.90, 0.025), MATS.frame);
+      baluster.position.set(p.x, treadY + 0.45, p.z);
+      baluster.castShadow = true;
+      houseGroup.add(baluster);
+    }
+  } else {
   // Flight 1 (west, 1.00 m): 4 steps from y = 6.05 to 7.05 (leaves y = 4.80..6.05 beside WC open!)
   for (let i = 0; i < 4; i++) {
     const y0 = 6.05 + i * stepRun + stairDelta.y;
@@ -929,11 +1154,12 @@ function buildHouse() {
   addStairRail(2.25 + stairDelta.x, 6.08 + stairDelta.y, 7.05 + stairDelta.y, 0.92, 1.65);
   addStairRail(2.35 + stairDelta.x, 7.05 + stairDelta.y, 4.85 + stairDelta.y, 2.18, 4.00);
   addStairRail(3.40 + stairDelta.x, 7.05 + stairDelta.y, 4.85 + stairDelta.y, 2.18, 4.00);
+  }
 
   const archHitMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
   const bathDelta = archDelta('commonBath');
   [
-    { id: 'stair', x0: 1.25 + stairDelta.x, x1: 3.45 + stairDelta.x, y0: 4.80 + stairDelta.y, y1: 8.05 + stairDelta.y },
+    { id: 'stair', x0: currentPlanId === 'plan1' || currentPlanId === 'plan2' ? SPIRAL_STAIR.hx + stairDelta.x - SPIRAL_STAIR.radiusM : 1.25 + stairDelta.x, x1: currentPlanId === 'plan1' || currentPlanId === 'plan2' ? SPIRAL_STAIR.hx + stairDelta.x + SPIRAL_STAIR.radiusM : 3.45 + stairDelta.x, y0: currentPlanId === 'plan1' || currentPlanId === 'plan2' ? SPIRAL_STAIR.hy + stairDelta.y - SPIRAL_STAIR.radiusM : 4.80 + stairDelta.y, y1: currentPlanId === 'plan1' || currentPlanId === 'plan2' ? SPIRAL_STAIR.hy + stairDelta.y + SPIRAL_STAIR.radiusM : 8.05 + stairDelta.y },
     { id: 'commonBath', x0: 2.25 + bathDelta.x, x1: 3.45 + bathDelta.x, y0: 4.68 + bathDelta.y, y1: 6.15 + bathDelta.y },
   ].forEach((hit) => {
     const p0 = houseToWorld(hit.x0, hit.y0), p1 = houseToWorld(hit.x1, hit.y1);
@@ -943,6 +1169,7 @@ function buildHouse() {
     houseGroup.add(mesh);
     clickableArchitectureMeshes.push(mesh);
   });
+  buildPlan3UpperFloor();
 }
 
 // Build Open Top Terrace Roof Slab (NO pitched roof) with Stairwell Cutout Opening + Parapet + Safety Railing
@@ -950,7 +1177,8 @@ function buildRoof() {
   roofGroup.clear();
   if (state.roofMode === 'off') return;
 
-  const baseH = HOUSE.plinthHeightM + HOUSE.wallHeightM;
+  const plan3TwoStorey = currentPlanId === 'plan3' && state.buildingView !== 'ground';
+  const baseH = HOUSE.plinthHeightM + HOUSE.wallHeightM * (plan3TwoStorey ? 2 : 1);
   const slabT = 0.16;
   const deckT = 0.03;
   const parapetH = 0.88;
@@ -970,12 +1198,18 @@ function buildRoof() {
     state.roofMode === 'cutaway' ? MATS.roofCutaway :
     MATS.roofWire;
 
+  const houseLen = activePlan.houseLengthM || HOUSE.lengthM;
   const stairDelta = archDelta('stair');
-  const op = { ...TERRACE_OPENING, x0: TERRACE_OPENING.x0 + stairDelta.x, x1: TERRACE_OPENING.x1 + stairDelta.x, y0: TERRACE_OPENING.y0 + stairDelta.y, y1: TERRACE_OPENING.y1 + stairDelta.y };
+  const spiralCx = SPIRAL_STAIR.hx + stairDelta.x;
+  const spiralCy = SPIRAL_STAIR.hy + stairDelta.y;
+  const spiralRadius = SPIRAL_STAIR.openingHalfM;
+  const op = currentPlanId === 'plan1' || currentPlanId === 'plan2'
+    ? { x0: spiralCx - spiralRadius, x1: spiralCx + spiralRadius, y0: spiralCy - spiralRadius, y1: spiralCy + spiralRadius }
+    : { ...TERRACE_OPENING, x0: TERRACE_OPENING.x0 + stairDelta.x, x1: TERRACE_OPENING.x1 + stairDelta.x, y0: TERRACE_OPENING.y0 + stairDelta.y, y1: (currentPlanId === 'plan3' ? 8.05 : TERRACE_OPENING.y1) + stairDelta.y };
   // 4 non-overlapping slab regions around the Stairwell Cutout Opening (x0..x1, y0..y1)
   const slabPieces = [
     [-3.65, 3.65, 0.00, op.y0],       // South terrace section
-    [-3.65, 3.65, op.y1, 14.50],      // North terrace section
+    [-3.65, 3.65, op.y1, houseLen],   // North terrace section
     [-3.65, op.x0, op.y0, op.y1],     // West section beside stairwell
     [op.x1, 3.65, op.y0, op.y1],      // East exterior rim beside stairwell
   ];
@@ -987,7 +1221,7 @@ function buildRoof() {
       const dx0 = Math.max(x0, -3.49);
       const dx1 = Math.min(x1, 3.49);
       const dy0 = Math.max(y0, 0.16);
-      const dy1 = Math.min(y1, 14.34);
+      const dy1 = Math.min(y1, houseLen - 0.16);
       if (dx1 > dx0 && dy1 > dy0) {
         const tileMat = deckMat.clone();
         if (tileMat.map) {
@@ -1005,10 +1239,10 @@ function buildRoof() {
   const pBot = baseH + slabT;
   const pw = 0.16;
   [
-    [-3.65, 3.65, 0.00, pw],          // South parapet
-    [-3.65, 3.65, 14.50 - pw, 14.50], // North parapet
-    [-3.65, -3.65 + pw, pw, 14.50 - pw], // West parapet
-    [3.65 - pw, 3.65, pw, 14.50 - pw],   // East parapet
+    [-3.65, 3.65, 0.00, pw],              // South parapet
+    [-3.65, 3.65, houseLen - pw, houseLen], // North parapet
+    [-3.65, -3.65 + pw, pw, houseLen - pw], // West parapet
+    [3.65 - pw, 3.65, pw, houseLen - pw],   // East parapet
   ].forEach(([x0, x1, y0, y1]) => {
     addHouseBox(roofGroup, x0, x1, y0, y1, pBot, pTop, parapetMat, state.roofMode === 'full', true);
     if (state.roofMode === 'full') {
@@ -1016,8 +1250,24 @@ function buildRoof() {
     }
   });
 
-  // Safety Glass & Steel Balustrade Railing around the Stairwell Opening (leaving South Flight-2 exit op.x0+1.10..op.x1 open!)
+  // Safety glass and steel guard the reduced spiral opening; leave the west step-out aligned with the stair entry.
   const rTop = pBot + 0.92;
+  if (currentPlanId === 'plan1' || currentPlanId === 'plan2') {
+    const exitY0 = spiralCy - 0.43, exitY1 = spiralCy + 0.43;
+    [
+      [op.x0, op.x1, op.y1 - 0.02, op.y1 + 0.04],
+      [op.x0 - 0.04, op.x0 + 0.02, op.y0, exitY0],
+      [op.x0 - 0.04, op.x0 + 0.02, exitY1, op.y1],
+      [op.x1 - 0.02, op.x1 + 0.04, op.y0, op.y1],
+      [op.x0, op.x1, op.y0 - 0.04, op.y0 + 0.02],
+    ].forEach(([x0, x1, y0, y1]) => {
+      addHouseBox(roofGroup, x0, x1, y0, y1, pBot + 0.06, rTop - 0.06, MATS.glass, false, false);
+      addHouseBox(roofGroup, x0, x1, y0 - 0.01, y1 + 0.01, rTop - 0.05, rTop, MATS.frame);
+    });
+    [[op.x0, op.y0], [op.x1, op.y0], [op.x0, op.y1], [op.x1, op.y1], [op.x0, exitY0], [op.x0, exitY1]].forEach(([px, py]) => {
+      addHouseBox(roofGroup, px - 0.04, px + 0.04, py - 0.04, py + 0.04, pBot, rTop + 0.02, MATS.frame);
+    });
+  } else {
   const exitX0 = 2.35 + stairDelta.x;
   // North edge of opening (op.x0..op.x1 at op.y1)
   addHouseBox(roofGroup, op.x0, op.x1, op.y1 - 0.02, op.y1 + 0.04, pBot + 0.06, rTop - 0.06, MATS.glass, false, false);
@@ -1032,6 +1282,7 @@ function buildRoof() {
   [[op.x0, op.y0], [exitX0, op.y0], [op.x0, op.y1], [op.x1, op.y1]].forEach(([px, py]) => {
     addHouseBox(roofGroup, px - 0.04, px + 0.04, py - 0.04, py + 0.04, pBot, rTop + 0.02, MATS.frame);
   });
+  }
 
   // Flat Architectural Porch Canopy over South Sit-Out Porch
   const porchBot = HOUSE.plinthHeightM + 2.76;
@@ -1130,6 +1381,66 @@ function buildFurnitureItemGroup(item) {
   }
 
   switch (item.type) {
+    case 'kitchen_hob': {
+      const hw = item.w / 2, hd = item.d / 2;
+      lBox(-hw, hw, 0, 0.84, -hd, hd, MATS.cabinet);
+      lBox(-hw - 0.015, hw + 0.015, 0.84, 0.90, -hd - 0.015, hd + 0.015, MATS.granite);
+      const hobX = Math.max(-hw + 0.25, Math.min(hw - 0.25, item.hobOffsetX || 0));
+      const hobZ = -Math.max(-hd + 0.23, Math.min(hd - 0.23, item.hobOffsetY || 0));
+      lBox(hobX - 0.23, hobX + 0.23, 0.90, 0.93, hobZ - 0.22, hobZ + 0.22, MATS.frame);
+      [-0.11, 0.11].forEach((dx) => [-0.10, 0.10].forEach((dz) => {
+        const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.018, 16), MATS.steel);
+        burner.position.set((hobX + dx) * sX, 0.945, hobZ + dz);
+        grp.add(burner);
+      }));
+      if (item.hoodSide === 'west') lBox(-hw - 0.01, -hw + 0.025, 0.93, 1.55, hobZ - 0.28, hobZ + 0.28, MATS.granite);
+      else lBox(hobX - 0.28, hobX + 0.28, 0.93, 1.55, hd - 0.025, hd + 0.01, MATS.granite);
+      lBox(hobX - 0.28, hobX + 0.28, 1.86, 2.04, hobZ - 0.29, hobZ + 0.29, MATS.steel);
+      lBox(hobX - 0.12, hobX + 0.12, 2.04, 2.62, hobZ - 0.13, hobZ + 0.13, MATS.steel);
+      if (item.hoodSide === 'west') lBox(hw - 0.025, hw + 0.01, 0.18, 0.48, -hd + 0.12, hd - 0.12, MATS.woodLight);
+      else lBox(-hw + 0.12, hw - 0.12, 0.18, 0.48, -hd - 0.01, -hd + 0.025, MATS.woodLight);
+      break;
+    }
+    case 'kitchen_sink': {
+      const hw = item.w / 2, hd = item.d / 2;
+      lBox(-hw, hw, 0, 0.84, -hd, hd, MATS.cabinet);
+      lBox(-hw - 0.015, hw + 0.015, 0.84, 0.90, -hd - 0.015, hd + 0.015, MATS.granite);
+      const sinkX = Math.max(-hw + 0.23, Math.min(hw - 0.23, item.sinkOffsetX || 0));
+      const sinkZ = -Math.max(-hd + 0.20, Math.min(hd - 0.20, item.sinkOffsetY || 0));
+      lBox(sinkX - 0.22, sinkX + 0.22, 0.90, 0.93, sinkZ - 0.19, sinkZ + 0.19, MATS.steel);
+      lBox(sinkX - 0.17, sinkX + 0.17, 0.91, 0.925, sinkZ - 0.14, sinkZ + 0.14, MATS.frame);
+      const faucetStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 10), MATS.chrome);
+      faucetStem.position.set((sinkX + 0.16) * sX, 1.02, sinkZ + 0.11);
+      grp.add(faucetStem);
+      lBox(sinkX + 0.10, sinkX + 0.23, 1.11, 1.14, sinkZ + 0.06, sinkZ + 0.10, MATS.chrome);
+      if (item.w > item.d) lBox(-hw + 0.12, hw - 0.12, 0.18, 0.48, -hd - 0.01, -hd + 0.025, MATS.woodLight);
+      else if (item.wallSide === 'east') lBox(-hw - 0.01, -hw + 0.025, 0.18, 0.48, -hd + 0.12, hd - 0.12, MATS.woodLight);
+      else lBox(hw - 0.025, hw + 0.01, 0.18, 0.48, -hd + 0.12, hd - 0.12, MATS.woodLight);
+      break;
+    }
+    case 'kitchen_prep': {
+      const hw = item.w / 2, hd = item.d / 2;
+      lBox(-hw, hw, 0, 0.84, -hd, hd, MATS.cabinet);
+      lBox(-hw - 0.015, hw + 0.015, 0.84, 0.90, -hd - 0.015, hd + 0.015, MATS.granite);
+      const boardW = Math.min(0.90, Math.max(0.25, item.w - 0.10));
+      const boardD = Math.min(0.44, Math.max(0.20, item.d - 0.10));
+      const boardX = Math.max(-hw + boardW / 2 + 0.04, Math.min(hw - boardW / 2 - 0.04, item.boardOffsetX || 0));
+      const boardZ = -Math.max(-hd + boardD / 2 + 0.04, Math.min(hd - boardD / 2 - 0.04, item.boardOffsetY || 0));
+      lBox(boardX - boardW / 2, boardX + boardW / 2, 0.905, 0.93, boardZ - boardD / 2, boardZ + boardD / 2, MATS.woodLight);
+      [
+        [-0.28, -0.05, MATS.kidsBlanket1],
+        [-0.08, 0.05, MATS.pillowAccent],
+        [0.16, 0.09, MATS.sofaCushion],
+      ].forEach(([dx, dz, material]) => {
+        const vegetable = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), material);
+        vegetable.scale.set(1.2, 0.38, 0.8);
+        vegetable.position.set((boardX + dx) * sX, 0.965, boardZ - dz);
+        grp.add(vegetable);
+      });
+      if (item.wallSide === 'north') lBox(-hw + 0.12, hw - 0.12, 0.18, 0.48, hd - 0.025, hd + 0.01, MATS.woodLight);
+      else lBox(-hw + 0.12, hw - 0.12, 0.18, 0.48, -hd - 0.01, -hd + 0.025, MATS.woodLight);
+      break;
+    }
     case 'kitchen_u_ne': {
       const hw = item.w / 2, hd = item.d / 2;
       const runs = [
@@ -1705,12 +2016,12 @@ function buildFurniture() {
 function buildLabels() {
   labelsLayer.innerHTML = '';
   labelAnchorEls.length = 0;
-  if (!state.showLabels) return;
+  if (!state.showLabels || state.showStructure) return;
 
   const stats = computeAreaStats(currentPlanId);
 
   // Room labels
-  stats.roomStats.forEach((r) => {
+  if (!(currentPlanId === 'plan3' && state.buildingView === 'upper')) stats.roomStats.forEach((r) => {
     const sd = r.id === 'staircase' ? archDelta('stair') : { x: 0, y: 0 };
     const bd = r.id === 'common_bath' ? archDelta('commonBath') : { x: 0, y: 0 };
     const cx = r.id === 'staircase' ? 2.35 + sd.x : (r.x0 + r.x1) / 2 + bd.x;
@@ -1723,6 +2034,18 @@ function buildLabels() {
     const yLift = r.id === 'staircase' ? 2.45 : r.id === 'common_bath' ? 2.05 : r.id === 'bath_2' ? 2.25 : 1.55;
     labelAnchorEls.push({ el, pos: new THREE.Vector3(w.x, HOUSE.plinthHeightM + yLift, w.z) });
   });
+
+  if (currentPlanId === 'plan3' && state.buildingView !== 'ground') {
+    const upperBase = HOUSE.plinthHeightM + HOUSE.wallHeightM;
+    PLAN3_UPPER_FLOOR.rooms.filter((r) => ['upper_bed1', 'upper_bed2', 'upper_bed3', 'upper_bath1', 'upper_bath2', 'upper_bath3', 'upper_lounge'].includes(r.id)).forEach((r) => {
+      const w = houseToWorld((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2);
+      const label = document.createElement('div');
+      label.className = 'label-pill room-label';
+      label.innerHTML = `<strong>${r.name}</strong><span>${fmtLength(r.x1 - r.x0)} × ${fmtLength(r.y1 - r.y0)}</span><span>${fmtArea(r.areaM2, r.areaM2 * 10.7639)}</span>`;
+      labelsLayer.appendChild(label);
+      labelAnchorEls.push({ el: label, pos: new THREE.Vector3(w.x, upperBase + 1.55, w.z) });
+    });
+  }
 
   // Porch label
   const pw = houseToWorld((PORCH.x0 + PORCH.x1) / 2, (PORCH.y0 + PORCH.y1) / 2);
@@ -1798,8 +2121,17 @@ function rebuildAll() {
   buildSite();
   buildHouse();
   buildRoof();
+  buildStructuralFrame();
   buildFurniture();
   buildLabels();
+  const plan3 = currentPlanId === 'plan3';
+  const groundVisible = !plan3 || state.buildingView !== 'upper';
+  const upperVisible = plan3 && state.buildingView !== 'ground';
+  houseGroup.visible = groundVisible && !state.showStructure;
+  upperFloorGroup.visible = upperVisible && !state.showStructure;
+  roofGroup.visible = !state.showStructure && !(plan3 && state.buildingView === 'upper');
+  structureGroup.visible = state.showStructure;
+  furnitureGroup.visible = groundVisible && !state.showStructure && state.showFurniture;
   // Update interior light positions when mirrored
   interiorLights.forEach((lt) => {
     const w = houseToWorld(lt.userData.hx, lt.userData.hy);
@@ -2014,8 +2346,8 @@ renderer.domElement.addEventListener('pointermove', (e) => {
       const pos = layoutState.architecture[draggingArchitecture];
       const minX = draggingArchitecture === 'stair' ? 2.35 : 2.90;
       const maxX = draggingArchitecture === 'stair' ? 2.35 : 2.90;
-      const minY = draggingArchitecture === 'stair' ? 6.45 : 5.425;
-      const maxY = draggingArchitecture === 'stair' ? 6.65 : 5.60;
+      const minY = draggingArchitecture === 'stair' ? (currentPlanId === 'plan1' || currentPlanId === 'plan2' ? 6.35 : 6.45) : 5.425;
+      const maxY = draggingArchitecture === 'stair' ? (currentPlanId === 'plan1' || currentPlanId === 'plan2' ? 6.50 : 6.65) : 5.60;
       pos.hx = snapVal(Math.max(minX, Math.min(maxX, hPos.hx + dragOffsetHx)));
       pos.hy = snapVal(Math.max(minY, Math.min(maxY, hPos.hy + dragOffsetHy)));
       dragDidMove = true;
@@ -2125,10 +2457,11 @@ const lblFrontSetback = document.getElementById('lbl-front-setback');
 const lblSideShift = document.getElementById('lbl-side-shift');
 
 function syncHouseSlidersUI() {
+  const houseLen = activePlan.houseLengthM || HOUSE.lengthM;
   const yOff = layoutState.housePlacement.yOffsetM;
   const xOff = layoutState.housePlacement.xOffsetM;
   const frontYard = Math.max(0, yOff - HOUSE.porchDepthM);
-  const rearYard = Math.max(0, PLOT.depthM - (yOff + HOUSE.lengthM));
+  const rearYard = Math.max(0, PLOT.depthM - (yOff + houseLen));
   const halfW = getPlotHalfWidthAtY(yOff);
   const maxShift = Math.max(0.1, +(halfW - HOUSE.widthM / 2 - 0.25).toFixed(2));
   sliderHouseX.min = -maxShift;
@@ -2170,13 +2503,10 @@ document.getElementById('btn-add-furniture').addEventListener('click', () => {
   if (!spec) return;
   pushUndo();
   const newItem = {
+    ...spec,
     id: `f_custom_${Date.now()}`,
-    type: spec.type,
-    name: spec.name,
     hx: 1.85,
     hy: 3.00,
-    w: spec.w,
-    d: spec.d,
     rotDeg: 0,
   };
   layoutState.furniture.push(newItem);
@@ -2371,6 +2701,23 @@ document.querySelectorAll('[data-roof]').forEach((btn) => {
   });
 });
 
+document.querySelectorAll('[data-building-view]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (currentPlanId !== 'plan3') return;
+    state.buildingView = btn.dataset.buildingView;
+    document.querySelectorAll('[data-building-view]').forEach((b) => b.classList.toggle('active', b === btn));
+    rebuildAll();
+  });
+});
+
+const structureViewButton = document.getElementById('toggle-structure-view');
+if (structureViewButton) structureViewButton.addEventListener('click', () => {
+  state.showStructure = !state.showStructure;
+  structureViewButton.classList.toggle('active', state.showStructure);
+  structureViewButton.textContent = state.showStructure ? '✓ Structural frame shown' : 'Show column & beam frame';
+  rebuildAll();
+});
+
 document.querySelectorAll('[data-light]').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('[data-light]').forEach((b) => b.classList.remove('active'));
@@ -2419,6 +2766,13 @@ function syncPlanChrome() {
   });
   const badgeEl = document.getElementById('plan-badge-3d');
   if (badgeEl) badgeEl.textContent = activePlan.title;
+  const floorControls = document.getElementById('building-floor-controls');
+  if (floorControls) floorControls.classList.toggle('hidden', currentPlanId !== 'plan3');
+  document.querySelectorAll('[data-building-view]').forEach((button) => button.classList.toggle('active', button.dataset.buildingView === state.buildingView));
+  if (structureViewButton) {
+    structureViewButton.classList.toggle('active', state.showStructure);
+    structureViewButton.textContent = state.showStructure ? '✓ Structural frame shown' : 'Show column & beam frame';
+  }
   document.querySelectorAll('a[href^="2d-plan.html"]').forEach((link) => {
     link.setAttribute('href', `2d-plan.html?plan=${currentPlanId}`);
   });
@@ -2429,6 +2783,7 @@ function switchPlan(nextPlanId) {
   currentPlanId = setActivePlanId(nextPlanId);
   activePlan = getPlanSpec(currentPlanId);
   layoutState = loadLayoutState(currentPlanId);
+  state.buildingView = currentPlanId === 'plan3' ? 'all' : 'ground';
   undoStack.length = 0;
   state.selectedRoomId = null;
   state.selectedFurnitureId = null;
@@ -2446,9 +2801,21 @@ document.querySelectorAll('.plan-pill[data-plan]').forEach((btn) => {
 
 function populateSummary() {
   const stats = computeAreaStats(currentPlanId);
+  const upperSlabM2 = currentPlanId === 'plan3'
+    ? HOUSE.widthM * PLAN3_UPPER_FLOOR.lengthM - (PLAN3_UPPER_FLOOR.stairOpening.x1 - PLAN3_UPPER_FLOOR.stairOpening.x0) * (PLAN3_UPPER_FLOOR.stairOpening.y1 - PLAN3_UPPER_FLOOR.stairOpening.y0)
+    : 0;
+  const totalBuiltM2 = stats.totalBuiltSqM + upperSlabM2;
+  const totalBuiltSqFt = +(totalBuiltM2 * 10.76391).toFixed(1);
+  const upperWallM2 = currentPlanId === 'plan3' ? PLAN3_UPPER_FLOOR.wallAreaSqM : 0;
+  const totalWallM2 = stats.wallSqM + upperWallM2;
+  const totalWallSqFt = +(totalWallM2 * 10.76391).toFixed(1);
+  const totalUsableM2 = stats.netIndoorSqM + Math.max(0, upperSlabM2 - upperWallM2);
+  const totalUsableSqFt = +(totalUsableM2 * 10.76391).toFixed(1);
   document.getElementById('plot-dimensions').textContent = `${activePlan.badge} · Front ${fmtLength(PLOT.frontSouthM)} · Road ${fmtLength(PLOT.westRoadM)}`;
   document.getElementById('stat-plot').textContent = `${PLOT.areaCents} Cents (${fmtArea(PLOT.areaSqM, PLOT.areaSqFt)})`;
-  document.getElementById('stat-built').textContent = `${fmtArea(stats.totalBuiltSqM, stats.totalBuiltSqFt)} (${stats.usedPct}%)`;
+  document.getElementById('stat-built').textContent = `${fmtArea(totalBuiltM2, totalBuiltSqFt)}${currentPlanId === 'plan3' ? '' : ` (${stats.usedPct}%)`}`;
+  document.getElementById('stat-wall').textContent = fmtArea(totalWallM2, totalWallSqFt);
+  document.getElementById('stat-usable').textContent = fmtArea(totalUsableM2, totalUsableSqFt);
   document.getElementById('stat-open').textContent = `${fmtArea(stats.openSqM, stats.openSqFt)} (${stats.openPct}%)`;
 }
 syncPlanChrome();

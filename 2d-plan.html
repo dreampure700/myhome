@@ -24,6 +24,7 @@
       <div class="plan-switcher" role="group" aria-label="Select Design Plan">
         <button class="plan-pill active" data-plan="plan1" type="button">Plan 1</button>
         <button class="plan-pill" data-plan="plan2" type="button">Plan 2</button>
+        <button class="plan-pill" data-plan="plan3" type="button">Plan 3</button>
       </div>
       <button id="btn-install-2d" class="btn-2d hidden" type="button">Install App</button>
       <button id="btn-share-2d" class="btn-2d" type="button">Share Link</button>
@@ -64,14 +65,19 @@
         <div class="k-sub" id="kpi-plot-sub">—</div>
       </div>
       <div class="kpi-card">
-        <div class="k-label">Total Built-Up Footprint</div>
+        <div class="k-label">Total Built-Up Floor Area</div>
         <div class="k-val" id="kpi-built">—</div>
         <div class="k-sub" id="kpi-built-sub">—</div>
       </div>
       <div class="kpi-card">
-        <div class="k-label">Net Room Carpet Area</div>
+        <div class="k-label">Net Usable Indoor Area · Walls Excluded</div>
         <div class="k-val" id="kpi-carpet">—</div>
         <div class="k-sub" id="kpi-carpet-sub">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="k-label">Wall Area · 10 in (25.4 cm)</div>
+        <div class="k-val" id="kpi-wall">—</div>
+        <div class="k-sub" id="kpi-wall-sub">—</div>
       </div>
       <div class="kpi-card highlight">
         <div class="k-label">Unused Open Land / Setbacks</div>
@@ -83,16 +89,21 @@
     <section class="drawings-grid">
       <div class="sheet-card">
         <div class="sheet-head">
-          <h2>Detailed 2D Floor Plan (With Furniture &amp; Measurements)</h2>
-          <span>Scale CAD Vector • Wall Height 3.10 m (10' 2")</span>
+          <h2 id="floorplan-heading-2d">Detailed 2D Ground Floor Plan</h2>
+          <div class="drawing-mode-switch" role="group" aria-label="Drawing layer">
+            <button class="btn-2d-sm active" data-drawing-mode="ground" type="button">Ground</button>
+            <button class="btn-2d-sm hidden" data-drawing-mode="upper" type="button" id="upper-floor-view-btn">Plan 3 · First Floor</button>
+            <button class="btn-2d-sm" data-drawing-mode="structure" type="button">Structure</button>
+          </div>
         </div>
         <div class="svg-host" id="floorplan-host"></div>
+        <p class="drawing-note" id="drawing-note-2d">Scale CAD vector • dimensions in the selected unit.</p>
       </div>
 
       <div class="sheet-card">
         <div class="sheet-head">
           <h2>Site &amp; Setback Plan (5.735 Cents Trapezoidal Plot)</h2>
-          <span>52% Land Kept Open (Driveway + Yards)</span>
+          <span id="site-open-badge-2d">52% Land Kept Open (Driveway + Yards)</span>
         </div>
         <div class="svg-host" id="siteplan-host"></div>
       </div>
@@ -141,9 +152,9 @@
 
     <div class="note-banner" id="plan-notes-2d">
       <strong>Architectural Notes:</strong>
-      (1) This <strong>3-bedroom plan has three bedrooms and three attached bathrooms</strong>, plus the sunken under-stair guest WC and laundry/storage room. It fits within the 5.735-cent plot while keeping roughly <strong>52% of the site open</strong>.
-      (2) The compact <strong>rear-start stair</strong> begins halfway at the back line of the WC (y = 6.05 m), keeping the alcove beside the timber library open. It climbs 4 steps north, turns right across rectangular landing steps, and rises south directly above the <strong>sunken under-stair common WC (1.10 × 1.25 m, floor lowered −0.32 m)</strong> to the open terrace. Beside D7, the wooden living partition incorporates the built-in timber book library, while the 0.95 m west walkway keeps living and dining continuously connected.
-      (3) North-wing layout: <strong>West side Kitchen (3.60 × 3.37 m)</strong> sits beside Dining with direct open access via D_KITCH and opens straight north via D8 into <strong>Laundry &amp; Storage (1.75 × 1.80 m)</strong> + rear yard door D6. <strong>North-East Bedroom 3 (3.15 × 3.05 m)</strong> enters directly from Dining via D5 and connects directly west via D4 to its <strong>Ensuite Bath 3 (1.75 × 1.80 m)</strong>.
+      (1) Plan 1 has three bedrooms, three attached bathrooms, a sunken guest WC, and laundry/storage. It fits within the 5.735-cent plot while keeping roughly <strong>52% of the site open</strong>.
+      (2) Plans 1 and 2 use the same compact <strong>1.56 m diameter circular spiral stair</strong> to the terrace, leaving the 0.95 m west walkway and sunken corner guest WC clear. The wooden living partition incorporates the built-in timber library.
+      (3) North-wing layout: West Kitchen sits beside Dining with direct open access via D_KITCH and opens straight north via D8 into Laundry &amp; Storage and the rear yard door D6. North-East Bedroom 3 enters directly from Dining via D5 and connects west via D4 to Ensuite Bath 3. Room dimensions list clear internal sizes after 10-inch walls.
       (4) Bedrooms 1 &amp; 2 sit along the west private wing (Bed 1 → Paired Baths 1 &amp; 2 → Bed 2). The kitchen uses an ergonomic U-shaped work triangle across Fridge, South Hob, and West Sink under W7. High-level transfer windows assist cross-ventilation while protecting privacy.
       (5) Large east, south and north openings bring daylight. Use deep exterior shades and screened planting on the west road side, and verify sun and prevailing wind on site before fixing the window specification.
     </div>

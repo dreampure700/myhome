@@ -29,6 +29,7 @@
       <div class="plan-switcher" role="group" aria-label="Select Design Plan">
         <button class="plan-pill active" data-plan="plan1" type="button">Plan 1</button>
         <button class="plan-pill" data-plan="plan2" type="button">Plan 2</button>
+        <button class="plan-pill" data-plan="plan3" type="button">Plan 3</button>
       </div>
       <button class="nav-btn secondary hidden" id="btn-install-app" type="button">Install App</button>
       <button class="nav-btn secondary" id="btn-share" type="button">Share Link</button>
@@ -62,6 +63,21 @@
         <option value="ft">അടി &amp; ചതുരശ്ര അടി</option>
         <option value="m">മീറ്റർ &amp; ചതുരശ്ര മീറ്റർ</option>
       </select>
+    </div>
+
+    <div class="ctrl-group hidden" id="building-floor-controls">
+      <h4>Plan 3 · Building Floors</h4>
+      <div class="seg-grid cols-3">
+        <button class="seg-btn" data-building-view="ground" type="button">Ground</button>
+        <button class="seg-btn" data-building-view="upper" type="button">First</button>
+        <button class="seg-btn active" data-building-view="all" type="button">Both</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <h4>Structural frame</h4>
+      <button class="seg-btn" id="toggle-structure-view" type="button" style="width:100%;">Show column &amp; beam frame</button>
+      <div style="font-size:10px;color:var(--muted);line-height:1.4;margin-top:5px;">Concept grid only · member and footing design pending site data.</div>
     </div>
 
     <div class="ctrl-group">
@@ -145,7 +161,9 @@
 
     <div class="stat-mini">
       <div><span>Total Plot:</span><strong id="stat-plot">—</strong></div>
-      <div><span>House Built-Up:</span><strong id="stat-built">—</strong></div>
+      <div><span>Built-Up Floor Area:</span><strong id="stat-built">—</strong></div>
+      <div><span>10-in Wall Footprint:</span><strong id="stat-wall">—</strong></div>
+      <div><span>Net Usable Indoor Area:</span><strong id="stat-usable">—</strong></div>
       <div><span>Unused Open Yard:</span><strong id="stat-open">—</strong></div>
     </div>
   </aside>
