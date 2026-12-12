@@ -729,7 +729,7 @@ const ROOMS_PLAN3_OVERRIDES = {
   staircase: {
     name: 'Stair Hall (To First Floor / Terrace)',
     shortName: 'Stairs / Landing',
-    notes: 'Switchback stair rises from the ground floor to the first floor and continues through the aligned stairwell opening to the terrace.',
+    notes: 'Compact 1.80 m diameter spiral stair sits directly beside the living-room guest WC. Its 2.10 m square opening aligns through the first floor to the terrace, leaving the west hall route clear.',
   },
   dining: {
     x0: 0.30,

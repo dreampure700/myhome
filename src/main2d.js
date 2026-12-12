@@ -1,9 +1,12 @@
 import {
-  PLOT, HOUSE, PORCH, TERRACE_OPENING, SPIRAL_STAIR,
+  PLOT, HOUSE, PORCH, SPIRAL_STAIR,
   DEFAULT_ARCHITECTURE, getPlotHalfWidthAtY, loadLayoutState, saveLayoutState, resetLayoutState,
   computeAreaStats, fmtFeetInches, getActivePlanId, setActivePlanId, getPlanSpec,
 } from './planData.js';
-import { PLAN3_UPPER_FLOOR, getStructuralGrid } from './structureData.js';
+import {
+  PLAN3_SPIRAL_STAIR, PLAN3_UPPER_FLOOR, getPlan3StairOpening,
+  getPlan3UpperFloorLayout, getStructuralGrid,
+} from './structureData.js';
 import { WALL_THICKNESS_IN, WALL_THICKNESS_M } from './wallGeometry.js';
 import { initPWA } from './pwa.js';
 
@@ -18,6 +21,19 @@ function archDelta(id) {
   const def = DEFAULT_ARCHITECTURE[id];
   const pos = layoutState.architecture?.[id] || def;
   return { x: pos.hx - def.hx, y: pos.hy - def.hy };
+}
+
+function activeSpiralStair() {
+  const d = archDelta('stair');
+  const spec = currentPlanId === 'plan3' ? PLAN3_SPIRAL_STAIR : SPIRAL_STAIR;
+  return { ...spec, hx: spec.hx + d.x, hy: spec.hy + d.y };
+}
+
+function stairEditBounds() {
+  const spec = currentPlanId === 'plan3' ? PLAN3_SPIRAL_STAIR : SPIRAL_STAIR;
+  const dx = spec.hx - DEFAULT_ARCHITECTURE.stair.hx;
+  const dy = spec.hy - DEFAULT_ARCHITECTURE.stair.hy;
+  return { x0: dx - spec.radiusM, x1: dx + spec.radiusM, y0: dy - spec.radiusM, y1: dy + spec.radiusM };
 }
 
 function movedWall(wall) {
@@ -174,12 +190,31 @@ function createDrawingSvg() {
 function renderPlan3UpperFloorSVG() {
   const svg = createDrawingSvg();
   const plan = PLAN3_UPPER_FLOOR;
+  const stairDelta = archDelta('stair');
+  const upperLayout = getPlan3UpperFloorLayout(stairDelta.x, stairDelta.y);
   plan.rooms.forEach((room) => {
-    const r = rectFromHouse(room.x0, room.x1, room.y0, room.y1);
-    el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: room.color, opacity: 0.76, stroke: '#94a3b8', 'stroke-width': 0.8 }, svg);
-    const labelX = tx((room.x0 + room.x1) / 2), labelY = ty((room.y0 + room.y1) / 2);
+    const floorRects = room.id === 'upper_landing'
+      ? upperLayout.landingRects
+      : room.id === 'upper_north_landing'
+      ? [upperLayout.northLanding]
+      : (room.floorRects || [{ x0: room.x0, x1: room.x1, y0: room.y0, y1: room.y1 }]);
+    floorRects.forEach((floorRect) => {
+      const r = rectFromHouse(floorRect.x0, floorRect.x1, floorRect.y0, floorRect.y1);
+      el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: room.color, opacity: 0.76, stroke: '#94a3b8', 'stroke-width': 0.8 }, svg);
+    });
+    const labelX = tx(room.labelHx ?? (room.id === 'upper_north_landing' ? (upperLayout.northLanding.x0 + upperLayout.northLanding.x1) / 2 : (room.x0 + room.x1) / 2));
+    const labelY = ty(room.id === 'upper_north_landing' ? (upperLayout.northLanding.y0 + upperLayout.northLanding.y1) / 2 : (room.labelHy ?? (room.y0 + room.y1) / 2));
     textEl(room.name, { x: labelX, y: labelY - 3, 'font-size': room.id.startsWith('upper_bath') ? 7.2 : 8.5, 'font-weight': 800, fill: '#334155', 'text-anchor': 'middle' }, svg);
-    if (room.areaM2) textEl(`${room.x1 - room.x0 > 0 ? (room.x1 - room.x0).toFixed(2) : ''} × ${(room.y1 - room.y0).toFixed(2)} m • ${room.areaM2.toFixed(2)} m²`, { x: labelX, y: labelY + 10, 'font-size': 6.4, 'font-weight': 600, fill: '#475569', 'text-anchor': 'middle' }, svg);
+    if (room.areaM2) {
+      const roomAreaM2 = room.id === 'upper_landing' ? upperLayout.landingAreaM2
+        : room.id === 'upper_north_landing' ? (upperLayout.northLanding.x1 - upperLayout.northLanding.x0) * (upperLayout.northLanding.y1 - upperLayout.northLanding.y0)
+          : room.areaM2;
+      const roomLengthM = room.id === 'upper_north_landing' ? upperLayout.northLanding.y1 - upperLayout.northLanding.y0 : room.y1 - room.y0;
+      const areaLabel = room.id === 'upper_landing'
+        ? `${roomAreaM2.toFixed(2)} m² around Ø ${(PLAN3_SPIRAL_STAIR.radiusM * 2).toFixed(2)} m stair`
+        : `${room.x1 - room.x0 > 0 ? (room.x1 - room.x0).toFixed(2) : ''} × ${roomLengthM.toFixed(2)} m • ${roomAreaM2.toFixed(2)} m²`;
+      textEl(areaLabel, { x: labelX, y: labelY + 10, 'font-size': 6.4, 'font-weight': 600, fill: '#475569', 'text-anchor': 'middle' }, svg);
+    }
   });
   plan.walls.forEach((wall) => {
     const r = rectFromHouse(wall.x0, wall.x1, wall.y0, wall.y1);
@@ -214,9 +249,24 @@ function renderPlan3UpperFloorSVG() {
     el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: fixture.type === 'wc' ? 8 : 2, fill: '#f8fafc', stroke: '#64748b', 'stroke-width': 0.9 }, svg);
     if (fixture.type === 'sink') el('ellipse', { cx: r.x + r.w / 2, cy: r.y + r.h / 2, rx: r.w * 0.25, ry: r.h * 0.28, fill: '#dbeafe', stroke: '#64748b', 'stroke-width': 0.6 }, svg);
   });
-  const opening = rectFromHouse(plan.stairOpening.x0, plan.stairOpening.x1, plan.stairOpening.y0, plan.stairOpening.y1);
+  const openingBounds = getPlan3StairOpening(stairDelta.x, stairDelta.y);
+  const opening = rectFromHouse(openingBounds.x0, openingBounds.x1, openingBounds.y0, openingBounds.y1);
   el('rect', { x: opening.x, y: opening.y, width: opening.w, height: opening.h, fill: '#fff7ed', stroke: '#ea580c', 'stroke-width': 1.5, 'stroke-dasharray': '6,3' }, svg);
-  textEl('STAIR VOID / OPENING', { x: opening.x + opening.w / 2, y: opening.y + opening.h / 2, 'font-size': 8, 'font-weight': 800, fill: '#c2410c', 'text-anchor': 'middle' }, svg);
+  const spiral = activeSpiralStair();
+  const stairCx = tx(spiral.hx), stairCy = ty(spiral.hy), stairR = spiral.radiusM * S;
+  el('circle', { cx: stairCx, cy: stairCy, r: stairR, fill: '#eee7dc', stroke: '#475569', 'stroke-width': 1.1 }, svg);
+  const stairInnerR = spiral.innerRadiusM || 0.13;
+  for (let i = 0; i < spiral.treadCount; i++) {
+    const angle = Math.PI + (i * Math.PI * 2) / spiral.treadCount;
+    el('line', {
+      x1: tx(spiral.hx + stairInnerR * Math.cos(angle)), y1: ty(spiral.hy + stairInnerR * Math.sin(angle)),
+      x2: tx(spiral.hx + spiral.radiusM * Math.cos(angle)), y2: ty(spiral.hy + spiral.radiusM * Math.sin(angle)),
+      stroke: '#64748b', 'stroke-width': 0.8,
+    }, svg);
+  }
+  el('circle', { cx: stairCx, cy: stairCy, r: stairInnerR * S, fill: '#8b5e3c', stroke: '#475569', 'stroke-width': 1 }, svg);
+  textEl(`Ø ${(spiral.radiusM * 2).toFixed(2)} m SPIRAL`, { x: stairCx, y: stairCy + 4, 'font-size': 7.2, 'font-weight': 800, fill: '#ffffff', 'text-anchor': 'middle' }, svg);
+  textEl('2.10 × 2.10 m OPENING', { x: opening.x + opening.w / 2, y: opening.y + opening.h + 12, 'font-size': 7, 'font-weight': 800, fill: '#c2410c', 'text-anchor': 'middle' }, svg);
   const stack = rectFromHouse(plan.wetStack.x0, plan.wetStack.x1, plan.wetStack.y0, plan.wetStack.y1);
   el('rect', { x: stack.x, y: stack.y, width: stack.w, height: stack.h, fill: '#fef3c7', stroke: '#b45309', 'stroke-width': 1 }, svg);
   textEl('SVP', { x: stack.x + stack.w / 2, y: stack.y + stack.h / 2 + 2, 'font-size': 6, 'font-weight': 800, fill: '#92400e', 'text-anchor': 'middle' }, svg);
@@ -232,7 +282,7 @@ function renderPlan3UpperFloorSVG() {
 function renderStructuralPlanSVG() {
   const svg = createDrawingSvg();
   const length = activePlan.houseLengthM || HOUSE.lengthM;
-  const grid = getStructuralGrid(currentPlanId, length);
+  const grid = getStructuralGrid(currentPlanId, length, archDelta('stair'));
   const op = grid.stairOpening;
   const outer = rectFromHouse(-3.65, 3.65, 0, length);
   el('rect', { x: outer.x, y: outer.y, width: outer.w, height: outer.h, fill: '#f8fafc', stroke: '#334155', 'stroke-width': 2 }, svg);
@@ -352,23 +402,19 @@ function renderFloorPlanSVG() {
 
   // ==================== STRUCTURAL STAIRCASE (BETWEEN LIVING & DINING) + TERRACE OPENING ====================
   const stairG = el('g', { opacity: 0.82, stroke: '#475569', 'stroke-width': 1.1, fill: '#ffffff' }, svg);
-  function sRect(hx0, hx1, hy0, hy1, fill = '#ffffff', rx = 0) {
-    const r = rectFromHouse(hx0, hx1, hy0, hy1);
-    return el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill, rx }, stairG);
-  }
-  // Plans 1 and 2 use the compact spiral; Plan 3 retains its switchback stair.
   const stairD = archDelta('stair');
+  const stair = activeSpiralStair();
   const wcD = archDelta('commonBath');
   const wcCorner = rectFromHouse(2.35 + wcD.x, 3.45 + wcD.x, 4.80 + wcD.y, 6.05 + wcD.y);
   el('rect', { x: wcCorner.x, y: wcCorner.y, width: wcCorner.w, height: wcCorner.h, fill: '#cfe9f0', opacity: 0.85, stroke: '#0284c7', 'stroke-width': 1, 'stroke-dasharray': '4,3', 'data-arch-id': 'commonBath', style: state.editMode ? 'cursor:move' : '' }, svg);
   const wcStep = rectFromHouse(2.49 + wcD.x, 3.33 + wcD.x, 4.80 + wcD.y, 4.98 + wcD.y);
   el('rect', { x: wcStep.x, y: wcStep.y, width: wcStep.w, height: wcStep.h, fill: '#bae6fd', stroke: '#0284c7', 'stroke-width': 0.8 }, svg);
-  const spiralCx = SPIRAL_STAIR.hx + stairD.x;
-  const spiralCy = SPIRAL_STAIR.hy + stairD.y;
-  if (currentPlanId === 'plan1' || currentPlanId === 'plan2') {
-    const radius = SPIRAL_STAIR.radiusM;
-    const innerRadius = 0.13;
-    const treads = SPIRAL_STAIR.treadCount;
+  const spiralCx = stair.hx;
+  const spiralCy = stair.hy;
+  {
+    const radius = stair.radiusM;
+    const innerRadius = stair.innerRadiusM || 0.13;
+    const treads = stair.treadCount;
     const startAngle = Math.PI;
     const centerX = tx(spiralCx), centerY = ty(spiralCy);
     el('circle', { cx: centerX, cy: centerY, r: radius * S, fill: '#eee7dc', stroke: '#475569', 'stroke-width': 1.1 }, stairG);
@@ -384,48 +430,6 @@ function renderFloorPlanSVG() {
     el('circle', { cx: centerX, cy: centerY, r: innerRadius * S, fill: '#8b5e3c', stroke: '#475569', 'stroke-width': 1 }, stairG);
     textEl('↑', { x: centerX, y: centerY + 3, 'font-size': 10, 'font-weight': 800, fill: '#ffffff', 'text-anchor': 'middle' }, stairG);
     textEl(`Ø ${fmtLenShort(radius * 2)}`, { x: centerX, y: centerY + radius * S + 13, 'font-size': 7, 'font-weight': 700, fill: '#334155', 'text-anchor': 'middle' }, stairG);
-  } else {
-  // Step-down threshold strip inside D7 onto -0.32 m sunken WC floor
-  // Flight 1 (y = 6.05..7.05) leaving y = 4.80..6.05 beside WC completely open
-  for (let i = 0; i < 4; i++) {
-    const yy = 6.05 + i * 0.25 + stairD.y;
-    sRect(1.25 + stairD.x, 2.25 + stairD.x, yy, yy + 0.25, '#f8fafc');
-    el('line', { x1: tx(1.25 + stairD.x), y1: ty(yy), x2: tx(2.25 + stairD.x), y2: ty(yy), stroke: '#64748b', 'stroke-width': 0.8 }, stairG);
-  }
-  el('line', { x1: tx(1.25 + stairD.x), y1: ty(7.05 + stairD.y), x2: tx(2.25 + stairD.x), y2: ty(7.05 + stairD.y), stroke: '#64748b', 'stroke-width': 0.8 }, stairG);
-  // Turn-right split rectangular landing (steps 5, 6, 7 across y = 7.05..8.05)
-  sRect(1.25 + stairD.x, 2.25 + stairD.x, 7.05 + stairD.y, 8.05 + stairD.y, '#f1f5f9');
-  sRect(2.25 + stairD.x, 3.45 + stairD.x, 7.55 + stairD.y, 8.05 + stairD.y, '#f8fafc');
-  sRect(2.35 + stairD.x, 3.45 + stairD.x, 7.05 + stairD.y, 7.55 + stairD.y, '#f8fafc');
-  // Flight 2 (y = 7.05 -> 4.80): solid steps 6.05..7.05, dashed overhead steps 4.80..6.05 above sunken WC
-  for (let i = 0; i < 9; i++) {
-    const yTop = 7.05 - i * 0.25 + stairD.y;
-    const yBot = yTop - 0.25;
-    if (yBot >= 6.04) {
-      const f2r = rectFromHouse(2.35 + stairD.x, 3.45 + stairD.x, yBot, yTop);
-      el('rect', { x: f2r.x, y: f2r.y, width: f2r.w, height: f2r.h, fill: '#f8fafc', opacity: 0.72 }, stairG);
-    }
-    const overhead = yBot < 6.04;
-    el('line', {
-      x1: tx(2.35 + stairD.x),
-      y1: ty(yBot),
-      x2: tx(3.45 + stairD.x),
-      y2: ty(yBot),
-      stroke: '#64748b',
-      'stroke-width': 0.8,
-      ...(overhead ? { 'stroke-dasharray': '3,2', opacity: 0.75 } : {}),
-    }, stairG);
-  }
-  // Directional UP path: Start behind WC -> North -> Turn Right -> South over WC
-  el('path', {
-    d: `M ${tx(1.75 + stairD.x)} ${ty(6.12 + stairD.y)} L ${tx(1.75 + stairD.x)} ${ty(7.78 + stairD.y)} L ${tx(2.90 + stairD.x)} ${ty(7.78 + stairD.y)} L ${tx(2.90 + stairD.x)} ${ty(6.20 + stairD.y)}`,
-    fill: 'none', stroke: '#0f172a', 'stroke-width': 1.3,
-  }, stairG);
-  el('path', {
-    d: `M ${tx(2.90 + stairD.x) - 3.5} ${ty(6.20 + stairD.y) - 5} L ${tx(2.90 + stairD.x)} ${ty(6.20 + stairD.y)} L ${tx(2.90 + stairD.x) + 3.5} ${ty(6.20 + stairD.y) - 5}`,
-    fill: 'none', stroke: '#0f172a', 'stroke-width': 1.3,
-  }, stairG);
-  textEl('UP', { x: tx(1.75 + stairD.x) + 5, y: ty(6.65 + stairD.y), 'font-size': 8, 'font-weight': 800, fill: '#0f172a' }, stairG);
   }
   stairG.setAttribute('data-arch-id', 'stair');
   stairG.setAttribute('style', state.editMode ? 'cursor:move' : '');
@@ -434,9 +438,9 @@ function renderFloorPlanSVG() {
   const walkCX = walkRoute.x + walkRoute.w / 2, walkCY = walkRoute.y + walkRoute.h / 2;
   textEl('0.95 m CLEAR WALKWAY', { x: walkCX, y: walkCY, transform: `rotate(-90 ${walkCX} ${walkCY})`, 'font-size': 8, 'font-weight': 800, fill: '#1d4ed8', 'text-anchor': 'middle' }, svg);
   // Dashed Terrace Stairwell Cutout outline
-  const opening = currentPlanId === 'plan1' || currentPlanId === 'plan2'
-    ? { x0: spiralCx - SPIRAL_STAIR.openingHalfM, x1: spiralCx + SPIRAL_STAIR.openingHalfM, y0: spiralCy - SPIRAL_STAIR.openingHalfM, y1: spiralCy + SPIRAL_STAIR.openingHalfM }
-    : { x0: TERRACE_OPENING.x0 + stairD.x, x1: TERRACE_OPENING.x1 + stairD.x, y0: TERRACE_OPENING.y0 + stairD.y, y1: TERRACE_OPENING.y1 + stairD.y };
+  const opening = currentPlanId === 'plan3'
+    ? getPlan3StairOpening(stairD.x, stairD.y)
+    : { x0: spiralCx - stair.openingHalfM, x1: spiralCx + stair.openingHalfM, y0: spiralCy - stair.openingHalfM, y1: spiralCy + stair.openingHalfM };
   const toR = rectFromHouse(opening.x0, opening.x1, opening.y0, opening.y1);
   el('rect', { x: toR.x, y: toR.y, width: toR.w, height: toR.h, fill: 'none', stroke: '#d97706', 'stroke-width': 1.5, 'stroke-dasharray': '5,3' }, stairG);
 
@@ -965,9 +969,8 @@ function renderFloorPlanSVG() {
   drawDimLine(svg, publicOverallX, yBotPorch, publicOverallX, yTop, `TOTAL W/ PORCH: ${fmtLen(houseLen + HOUSE.porchDepthM)}`, state.mirrorX ? -9 : 13, true);
   if (state.editMode) {
     const sd = archDelta('stair');
-    const sr = currentPlanId === 'plan1' || currentPlanId === 'plan2'
-      ? rectFromHouse(spiralCx - SPIRAL_STAIR.radiusM, spiralCx + SPIRAL_STAIR.radiusM, spiralCy - SPIRAL_STAIR.radiusM, spiralCy + SPIRAL_STAIR.radiusM)
-      : rectFromHouse(1.25 + sd.x, 3.45 + sd.x, 4.85 + sd.y, 8.05 + sd.y);
+    const activeStair = activeSpiralStair();
+    const sr = rectFromHouse(activeStair.hx - activeStair.radiusM, activeStair.hx + activeStair.radiusM, activeStair.hy - activeStair.radiusM, activeStair.hy + activeStair.radiusM);
     el('rect', { x: sr.x, y: sr.y, width: sr.w, height: sr.h, fill: 'transparent', 'pointer-events': 'all', 'data-arch-id': 'stair', style: 'cursor:move' }, svg);
     const bd = archDelta('commonBath');
     const br = rectFromHouse(2.25 + bd.x, 3.45 + bd.x, 4.68 + bd.y, 6.15 + bd.y);
@@ -1133,10 +1136,15 @@ function renderSitePlanSVG() {
 function renderTables() {
   const stats = computeAreaStats(currentPlanId);
   const upperMode = state.drawingMode === 'upper' && currentPlanId === 'plan3';
+  const upperLayout = upperMode ? getPlan3UpperFloorLayout(archDelta('stair').x, archDelta('stair').y) : null;
   const upperRooms = upperMode ? PLAN3_UPPER_FLOOR.rooms.map((room) => {
-    const widthM = +(room.x1 - room.x0).toFixed(2);
-    const lengthM = +(room.y1 - room.y0).toFixed(2);
-    const areaSqM = +(room.areaM2 || widthM * lengthM).toFixed(2);
+    const geometry = room.id === 'upper_landing' ? upperLayout.landing
+      : room.id === 'upper_north_landing' ? upperLayout.northLanding : room;
+    const widthM = +(geometry.x1 - geometry.x0).toFixed(2);
+    const lengthM = +(geometry.y1 - geometry.y0).toFixed(2);
+    const areaSqM = +(room.id === 'upper_landing' ? upperLayout.landingAreaM2
+      : room.id === 'upper_north_landing' ? widthM * lengthM
+        : room.areaM2 || widthM * lengthM).toFixed(2);
     return { ...room, widthM, lengthM, areaSqM, areaSqFt: +(areaSqM * 10.76391).toFixed(1) };
   }) : null;
   const roomRows = upperMode ? upperRooms : stats.roomStats;
@@ -1196,7 +1204,7 @@ function renderTables() {
   document.getElementById('room-tfoot').innerHTML = upperMode ? `
     <tr><td><strong>First-Floor Rooms / Hall</strong></td><td colspan="2">3 equal ensuites over kitchen wing + open stair hall</td><td class="num">${carpetSqM.toFixed(2)}</td><td class="num">${carpetSqFt.toFixed(1)}</td><td class="num">100%</td></tr>
     <tr><td>Gross upper footprint</td><td>${HOUSE.widthM.toFixed(2)} m × ${PLAN3_UPPER_FLOOR.lengthM.toFixed(2)} m</td><td>${fmtFeetInches(HOUSE.widthM)} × ${fmtFeetInches(PLAN3_UPPER_FLOOR.lengthM)}</td><td class="num">${upperGrossSqM.toFixed(2)}</td><td class="num">${(upperGrossSqM * 10.76391).toFixed(1)}</td><td class="num">—</td></tr>
-    <tr><td>Stairwell opening (no slab)</td><td>${(PLAN3_UPPER_FLOOR.stairOpening.x1 - PLAN3_UPPER_FLOOR.stairOpening.x0).toFixed(2)} m × ${(PLAN3_UPPER_FLOOR.stairOpening.y1 - PLAN3_UPPER_FLOOR.stairOpening.y0).toFixed(2)} m</td><td colspan="1">Through both floors</td><td class="num">−${upperOpeningSqM.toFixed(2)}</td><td class="num">−${(upperOpeningSqM * 10.76391).toFixed(1)}</td><td class="num">—</td></tr>
+    <tr><td>Spiral stair opening (no slab)</td><td>${(PLAN3_UPPER_FLOOR.stairOpening.x1 - PLAN3_UPPER_FLOOR.stairOpening.x0).toFixed(2)} m × ${(PLAN3_UPPER_FLOOR.stairOpening.y1 - PLAN3_UPPER_FLOOR.stairOpening.y0).toFixed(2)} m</td><td colspan="1">Through both floors; stair Ø ${(PLAN3_SPIRAL_STAIR.radiusM * 2).toFixed(2)} m</td><td class="num">−${upperOpeningSqM.toFixed(2)}</td><td class="num">−${(upperOpeningSqM * 10.76391).toFixed(1)}</td><td class="num">—</td></tr>
     <tr><td>${WALL_THICKNESS_IN}″ wall footprint area (door openings excluded)</td><td>${WALL_THICKNESS_M.toFixed(3)} m thickness</td><td>${WALL_THICKNESS_IN} in thickness</td><td class="num">${upperWallSqM.toFixed(2)}</td><td class="num">${(upperWallSqM * 10.76391).toFixed(1)}</td><td class="num">—</td></tr>
     <tr><td><strong>First-Floor Net Slab Area</strong></td><td colspan="2">Excludes stairwell opening</td><td class="num"><strong>${upperNetSlabSqM.toFixed(2)}</strong></td><td class="num"><strong>${(upperNetSlabSqM * 10.76391).toFixed(1)}</strong></td><td class="num">—</td></tr>
     <tr><td><strong>Net Usable First-Floor Area</strong></td><td colspan="2">Slab area − ${WALL_THICKNESS_IN}″ wall footprint</td><td class="num"><strong>${upperNetUsableSqM.toFixed(2)}</strong></td><td class="num"><strong>${upperNetUsableSqFt.toFixed(1)}</strong></td><td class="num">—</td></tr>
@@ -1325,11 +1333,7 @@ function attach2DDragHandlers() {
         origHy = pos.hy;
         startPt = svgClientToCoords(floorSvg, e.clientX, e.clientY);
         const isStair = id === 'stair';
-        const spiralOffsetY = SPIRAL_STAIR.hy - DEFAULT_ARCHITECTURE.stair.hy;
-        const bounds = isStair && (currentPlanId === 'plan1' || currentPlanId === 'plan2')
-          ? { x0: -SPIRAL_STAIR.radiusM, x1: SPIRAL_STAIR.radiusM, y0: spiralOffsetY - SPIRAL_STAIR.radiusM, y1: spiralOffsetY + SPIRAL_STAIR.radiusM }
-          : isStair ? { x0: -1.10, x1: 1.10, y0: -1.60, y1: 1.60 }
-            : { x0: -0.65, x1: 0.55, y0: -0.745, y1: 0.725 };
+        const bounds = isStair ? stairEditBounds() : { x0: -0.65, x1: 0.55, y0: -0.745, y1: 0.725 };
         const previewRect = rectFromHouse(pos.hx + bounds.x0, pos.hx + bounds.x1, pos.hy + bounds.y0, pos.hy + bounds.y1);
         architecturePreview = el('rect', { x: previewRect.x, y: previewRect.y, width: previewRect.w, height: previewRect.h, fill: '#f59e0b', 'fill-opacity': 0.18, stroke: '#d97706', 'stroke-width': 2, 'stroke-dasharray': '7,4', 'pointer-events': 'none' }, floorSvg);
         floorSvg.setPointerCapture(e.pointerId);
@@ -1370,11 +1374,7 @@ function attach2DDragHandlers() {
         pos.hy = Math.round(Math.max(minY, Math.min(maxY, origHy + dyM)) * 10) / 10;
         if (architecturePreview) {
           const isStair = dragArchitecture === 'stair';
-          const spiralOffsetY = SPIRAL_STAIR.hy - DEFAULT_ARCHITECTURE.stair.hy;
-          const bounds = isStair && (currentPlanId === 'plan1' || currentPlanId === 'plan2')
-            ? { x0: -SPIRAL_STAIR.radiusM, x1: SPIRAL_STAIR.radiusM, y0: spiralOffsetY - SPIRAL_STAIR.radiusM, y1: spiralOffsetY + SPIRAL_STAIR.radiusM }
-            : isStair ? { x0: -1.10, x1: 1.10, y0: -1.60, y1: 1.60 }
-              : { x0: -0.65, x1: 0.55, y0: -0.745, y1: 0.725 };
+          const bounds = isStair ? stairEditBounds() : { x0: -0.65, x1: 0.55, y0: -0.745, y1: 0.725 };
           const rr = rectFromHouse(pos.hx + bounds.x0, pos.hx + bounds.x1, pos.hy + bounds.y0, pos.hy + bounds.y1);
           architecturePreview.setAttribute('x', rr.x);
           architecturePreview.setAttribute('y', rr.y);
@@ -1500,7 +1500,7 @@ function syncPlanChrome2D() {
     if (heading) heading.textContent = 'Plan 3 · First Floor over Kitchen Wing (3 Bedrooms + 3 Attached Bathrooms)';
     if (drawingNote) {
       drawingNote.classList.remove('warning');
-      drawingNote.textContent = 'All three equal bedrooms sit over the ground-floor kitchen wing. An open hall carries the stair landing to each bedroom; every bedroom has its own attached bathroom.';
+      drawingNote.textContent = 'All three equal bedrooms sit over the ground-floor kitchen wing. The compact spiral stair opens beside a clear hall that reaches each bedroom door; every bedroom has an attached bathroom.';
     }
   } else {
     if (heading) heading.textContent = 'Detailed 2D Ground Floor Plan';
@@ -1514,11 +1514,11 @@ function syncPlanChrome2D() {
     notesEl.innerHTML = state.drawingMode === 'structure'
       ? `<strong>Structure-only view (${currentPlanId.toUpperCase()}):</strong> Column grid lines A–C and 1–${getStructuralGrid(currentPlanId, activePlan.houseLengthM || HOUSE.lengthM).yAxes.length} align with exterior walls and the central spine. The stair opening has a perimeter trim-beam outline. Plan 3 continues the frame through both floors; Plans 1 and 2 show their ground-floor frame. This concept view does not size members, reinforcement or foundations; final structural design needs verified site, soil and loading data.`
       : state.drawingMode === 'upper' && currentPlanId === 'plan3'
-      ? `<strong>Plan 3 first floor:</strong> Three matching bedrooms sit in the west wing above the ground-floor kitchen. The remaining east side is an open hall from the stair landing to all three bedroom doors. Each bedroom has a private attached bathroom; Bath 1 and Bath 2 align over the ground-floor bathrooms and Bath 3 has a dedicated service riser. Room dimensions show clear internal sizes after the ${WALL_THICKNESS_IN}-inch (${(WALL_THICKNESS_M * 100).toFixed(1)} cm) walls; the stairwell stays open through the slab.`
+      ? `<strong>Plan 3 first floor:</strong> Three matching bedrooms sit in the west wing above the ground-floor kitchen. The remaining east side is an open hall from the compact spiral-stair landing to all three bedroom doors. Each bedroom has a private attached bathroom; Bath 1 and Bath 2 align over the ground-floor bathrooms and Bath 3 has a dedicated service riser. Room dimensions show clear internal sizes after the ${WALL_THICKNESS_IN}-inch (${(WALL_THICKNESS_M * 100).toFixed(1)} cm) walls; the Ø ${(PLAN3_SPIRAL_STAIR.radiusM * 2).toFixed(2)} m stair continues through a ${PLAN3_SPIRAL_STAIR.openingHalfM * 2} m opening.`
       : currentPlanId === 'plan3'
       ? `<strong>Architectural Notes (Plan 3):</strong>
       (1) This <strong>compact 2-bedroom rectangular plan (7.30 × 12.60 m)</strong> duplicates Plan 1 without Bedroom 3, Bath 3, or the Laundry room, expanding the Dining Room north to align flush with the West Kitchen for a clean rectangular footprint. Roughly <strong>58% of the 5.735-cent site</strong> stays open.
-      (2) Plan 3 adds a full upper floor with <strong>three equal bedrooms above the west kitchen wing and an open east hall</strong>; the stair landing connects to all bedroom doors, each with its own attached bathroom. Use the Structure tab to inspect the preliminary column, beam and stair-trim grid.
+      (2) Plan 3 adds a full upper floor with <strong>three equal bedrooms above the west kitchen wing and an open east hall</strong>; a compact <strong>Ø ${(PLAN3_SPIRAL_STAIR.radiusM * 2).toFixed(2)} m spiral stair</strong> sits beside the guest WC and opens into the hall. Its <strong>${(PLAN3_SPIRAL_STAIR.openingHalfM * 2).toFixed(2)} × ${(PLAN3_SPIRAL_STAIR.openingHalfM * 2).toFixed(2)} m opening</strong> continues through the slab to the terrace, leaving a route to all bedroom doors. Use the Structure Only option to inspect the preliminary column, beam and stair-trim grid.
       (3) North-wing layout: Expanded Dining opens west via <strong>D_KITCH</strong> into the West Kitchen, which gains direct north rear-yard access via <strong>D6</strong> and north window <strong>W8</strong>, while Dining gains north window <strong>W4</strong> alongside east window <strong>W2</strong>. Clear room dimensions are listed after wall thickness is deducted.`
       : currentPlanId === 'plan2'
       ? `<strong>Architectural Notes (Plan 2):</strong>

@@ -3,11 +3,50 @@ import {
   alignRoomsToWalls, wallFootprintArea, doorOpeningExclusions,
 } from './wallGeometry.js';
 
+// Plan 3 uses a compact spiral beside the common bathroom. The same clear
+// opening continues through the first-floor slab to keep the stair aligned.
+export const PLAN3_SPIRAL_STAIR = {
+  hx: 2.25,
+  hy: 7.05,
+  radiusM: 0.90,
+  innerRadiusM: 0.11,
+  openingHalfM: 1.05,
+  treadCount: 17,
+};
+
+export function getPlan3StairOpening(dx = 0, dy = 0) {
+  const half = PLAN3_SPIRAL_STAIR.openingHalfM;
+  const cx = PLAN3_SPIRAL_STAIR.hx + dx;
+  const cy = PLAN3_SPIRAL_STAIR.hy + dy;
+  return { x0: cx - half, x1: cx + half, y0: cy - half, y1: cy + half, label: 'Spiral stair opening · trim beams' };
+}
+
+export function getPlan3UpperFloorLayout(dx = 0, dy = 0) {
+  const opening = getPlan3StairOpening(dx, dy);
+  const landing = { x0: 0.30, x1: 3.45, y0: 4.80, y1: Math.max(8.10, opening.y1) };
+  const northLanding = { x0: 0.30, x1: 3.45, y0: landing.y1, y1: 10.50 };
+  const landingRects = [
+    { x0: landing.x0, x1: opening.x0, y0: landing.y0, y1: landing.y1 },
+    { x0: opening.x0, x1: landing.x1, y0: landing.y0, y1: opening.y0 },
+    { x0: opening.x0, x1: landing.x1, y0: opening.y1, y1: landing.y1 },
+    { x0: opening.x1, x1: landing.x1, y0: opening.y0, y1: opening.y1 },
+  ].filter((rect) => rect.x1 - rect.x0 > 0.01 && rect.y1 - rect.y0 > 0.01);
+  const landingAreaM2 = landingRects.reduce((sum, rect) => sum + (rect.x1 - rect.x0) * (rect.y1 - rect.y0), 0);
+  return { opening, landing, northLanding, landingRects, landingAreaM2 };
+}
+
+export function getPlan3UpperLandingRects(dx = 0, dy = 0) {
+  return getPlan3UpperFloorLayout(dx, dy).landingRects;
+}
+
+const defaultStairOpening = getPlan3StairOpening();
+const defaultUpperLayout = getPlan3UpperFloorLayout();
+
 export const PLAN3_UPPER_FLOOR = {
   id: 'plan3-upper',
   title: 'Plan 3 · First Floor over Kitchen Wing',
   lengthM: 12.60,
-  stairOpening: { x0: 1.25, x1: 3.45, y0: 4.80, y1: 8.05 },
+  stairOpening: defaultStairOpening,
   rooms: [
     { id: 'upper_bed1', name: 'Bedroom 1', x0: -3.45, x1: 0.15, y0: 0.20, y1: 3.5667, color: '#e2ecdf', areaM2: 12.12 },
     { id: 'upper_bath1', name: 'Ensuite 1', x0: -3.45, x1: -1.70, y0: 3.6667, y1: 5.4667, color: '#d4ebf2', areaM2: 3.15 },
@@ -16,8 +55,8 @@ export const PLAN3_UPPER_FLOOR = {
     { id: 'upper_bed3', name: 'Bedroom 3', x0: -3.45, x1: 0.15, y0: 9.0334, y1: 12.40, color: '#eae0f0', areaM2: 12.12 },
     { id: 'upper_bath3', name: 'Ensuite 3', x0: 0.30, x1: 2.05, y0: 10.623, y1: 12.40, color: '#d4ebf2', areaM2: 3.15 },
     { id: 'upper_lounge', name: 'Open Hall / Lounge', x0: 0.30, x1: 3.45, y0: 0.20, y1: 4.68, color: '#e5ead8', areaM2: 14.11 },
-    { id: 'upper_landing', name: 'Stair Hall / Landing', x0: 0.30, x1: 1.25, y0: 4.80, y1: 8.05, color: '#ebe4d6', areaM2: 3.09 },
-    { id: 'upper_north_landing', name: 'Open Hall · Bedroom Access', x0: 0.30, x1: 3.45, y0: 8.05, y1: 10.50, color: '#e5ead8', areaM2: 7.72 },
+    { id: 'upper_landing', name: 'Stair Hall / Landing', ...defaultUpperLayout.landing, floorRects: defaultUpperLayout.landingRects, labelHx: 0.70, labelHy: 6.43, color: '#ebe4d6', areaM2: +defaultUpperLayout.landingAreaM2.toFixed(2) },
+    { id: 'upper_north_landing', name: 'Open Hall · Bedroom Access', ...defaultUpperLayout.northLanding, color: '#e5ead8', areaM2: +(defaultUpperLayout.northLanding.x1 - defaultUpperLayout.northLanding.x0) * (defaultUpperLayout.northLanding.y1 - defaultUpperLayout.northLanding.y0) },
     { id: 'upper_linen', name: 'Open Hall / Reading Nook', x0: 2.15, x1: 3.45, y0: 10.60, y1: 12.40, color: '#efe7d6', areaM2: 2.34 },
   ],
   walls: [
@@ -78,7 +117,7 @@ PLAN3_UPPER_FLOOR.wallAreaSqM = wallFootprintArea(PLAN3_UPPER_FLOOR.walls, {
   exclusions: [PLAN3_UPPER_FLOOR.stairOpening, ...doorOpeningExclusions(PLAN3_UPPER_FLOOR.doors)],
 });
 
-export function getStructuralGrid(planId, houseLengthM) {
+export function getStructuralGrid(planId, houseLengthM, stairDelta = { x: 0, y: 0 }) {
   const xAxes = [
     { label: 'A', x: -3.65 + WALL_THICKNESS_M / 2 },
     { label: 'B', x: 0.225 },
@@ -92,6 +131,6 @@ export function getStructuralGrid(planId, houseLengthM) {
     : [WALL_THICKNESS_M / 2, bathSouthCenterY, bathNorthCenterY, bed2NorthCenterY, 11.20, houseLengthM - WALL_THICKNESS_M / 2];
   const yAxes = yValues.map((y, i) => ({ label: String(i + 1), y }));
   return { xAxes, yAxes, stairOpening: planId === 'plan3'
-    ? { x0: 1.25, x1: 3.45, y0: 4.80, y1: 8.05, label: 'Stair opening · trim beams' }
+    ? getPlan3StairOpening(stairDelta.x, stairDelta.y)
     : { x0: 1.47, x1: 3.23, y0: 6.15, y1: 7.91, label: 'Spiral opening · trim beams' } };
 }

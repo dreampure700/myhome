@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
-  PLOT, HOUSE, PORCH, TERRACE_OPENING, SPIRAL_STAIR,
+  PLOT, HOUSE, PORCH, SPIRAL_STAIR,
   DEFAULT_ARCHITECTURE, FURNITURE_CATALOG, getPlotHalfWidthAtY, loadLayoutState, saveLayoutState, resetLayoutState,
   computeAreaStats, fmtFeetInches, getActivePlanId, setActivePlanId, getPlanSpec,
 } from './planData.js';
-import { PLAN3_UPPER_FLOOR, getStructuralGrid } from './structureData.js';
+import {
+  PLAN3_SPIRAL_STAIR, PLAN3_UPPER_FLOOR, getPlan3StairOpening,
+  getPlan3UpperFloorLayout, getPlan3UpperLandingRects, getStructuralGrid,
+} from './structureData.js';
 import { initPWA } from './pwa.js';
 
 initPWA('btn-install-app');
@@ -46,6 +49,76 @@ function archDelta(id) {
   const def = DEFAULT_ARCHITECTURE[id];
   const pos = layoutState.architecture?.[id] || def;
   return { x: pos.hx - def.hx, y: pos.hy - def.hy };
+}
+
+function activeSpiralStair() {
+  const d = archDelta('stair');
+  const spec = currentPlanId === 'plan3' ? PLAN3_SPIRAL_STAIR : SPIRAL_STAIR;
+  return { ...spec, hx: spec.hx + d.x, hy: spec.hy + d.y };
+}
+
+function addSpiralStairFlight(parent, cx, cy, baseY, totalRise, spec) {
+  const outerR = spec.radiusM;
+  const innerR = spec.innerRadiusM || 0.13;
+  const treadCount = spec.treadCount;
+  const stepRise = (totalRise - 0.02) / treadCount;
+  const startAngle = Math.PI;
+  const center = houseToWorld(cx, cy);
+  const stepAngle = Math.PI * 2 / treadCount;
+
+  for (let i = 0; i < treadCount; i++) {
+    const a0 = startAngle + i * stepAngle;
+    const a1 = startAngle + (i + 1) * stepAngle;
+    const shape = new THREE.Shape();
+    shape.moveTo(innerR * Math.cos(a0), innerR * Math.sin(a0));
+    shape.lineTo(outerR * Math.cos(a0), outerR * Math.sin(a0));
+    shape.absarc(0, 0, outerR, a0, a1, false);
+    shape.lineTo(innerR * Math.cos(a1), innerR * Math.sin(a1));
+    shape.absarc(0, 0, innerR, a1, a0, true);
+    shape.closePath();
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.085, bevelEnabled: false, curveSegments: 8 });
+    geometry.rotateX(-Math.PI / 2);
+    const tread = new THREE.Mesh(geometry, i % 2 ? MATS.woodMed : MATS.woodLight);
+    tread.position.set(center.x, baseY + (i + 1) * stepRise - 0.085, center.z);
+    tread.scale.x = state.mirrorX ? -1 : 1;
+    tread.castShadow = true;
+    tread.receiveShadow = true;
+    parent.add(tread);
+  }
+
+  const postHeight = totalRise - 0.02;
+  const centerPost = new THREE.Mesh(new THREE.CylinderGeometry(innerR * 0.85, innerR * 0.85, postHeight, 24), MATS.frame);
+  centerPost.position.set(center.x, baseY + postHeight / 2, center.z);
+  centerPost.castShadow = true;
+  centerPost.receiveShadow = true;
+  parent.add(centerPost);
+
+  function addSpiralHandrail(radius) {
+    const points = [];
+    const segments = treadCount * 5;
+    const startT = 0.12, endT = 0.88;
+    for (let i = 0; i <= segments; i++) {
+      const t = startT + (i / segments) * (endT - startT);
+      const angle = startAngle + t * Math.PI * 2;
+      const p = houseToWorld(cx + radius * Math.cos(angle), cy + radius * Math.sin(angle));
+      points.push(new THREE.Vector3(p.x, baseY + t * postHeight + 0.94, p.z));
+    }
+    const curve = new THREE.CatmullRomCurve3(points);
+    const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, 0.022, 8, false), MATS.frame);
+    rail.castShadow = true;
+    parent.add(rail);
+  }
+  addSpiralHandrail(outerR - 0.08);
+  addSpiralHandrail(innerR + 0.07);
+  for (let i = 2; i < treadCount - 2; i += 2) {
+    const t = (i + 1) / treadCount;
+    const angle = startAngle + t * Math.PI * 2;
+    const p = houseToWorld(cx + (outerR - 0.08) * Math.cos(angle), cy + (outerR - 0.08) * Math.sin(angle));
+    const baluster = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.90, 0.025), MATS.frame);
+    baluster.position.set(p.x, baseY + t * postHeight + 0.45, p.z);
+    baluster.castShadow = true;
+    parent.add(baluster);
+  }
 }
 
 function movedWall(wall) {
@@ -400,7 +473,9 @@ function buildPlan3UpperFloor() {
   const baseY = HOUSE.plinthHeightM + HOUSE.wallHeightM;
   const slabT = 0.18;
   const wallH = HOUSE.wallHeightM;
-  const op = PLAN3_UPPER_FLOOR.stairOpening;
+  const stairDelta = archDelta('stair');
+  const upperLayout = getPlan3UpperFloorLayout(stairDelta.x, stairDelta.y);
+  const op = upperLayout.opening;
   [
     [-3.65, 3.65, 0.00, op.y0],
     [-3.65, 3.65, op.y1, PLAN3_UPPER_FLOOR.lengthM],
@@ -419,7 +494,14 @@ function buildPlan3UpperFloor() {
     '#efe7d6': FLOOR_MATS.tile_slate,
   };
   PLAN3_UPPER_FLOOR.rooms.forEach((room) => {
-    addHouseBox(upperFloorGroup, room.x0, room.x1, room.y0, room.y1, baseY + 0.002, baseY + 0.025, floorMaterial[room.color] || FLOOR_MATS.tile_warm, false, true);
+    const floorRects = room.id === 'upper_landing'
+      ? getPlan3UpperLandingRects(stairDelta.x, stairDelta.y)
+      : room.id === 'upper_north_landing'
+      ? [upperLayout.northLanding]
+      : (room.floorRects || [{ x0: room.x0, x1: room.x1, y0: room.y0, y1: room.y1 }]);
+    floorRects.forEach((floorRect) => {
+      addHouseBox(upperFloorGroup, floorRect.x0, floorRect.x1, floorRect.y0, floorRect.y1, baseY + 0.002, baseY + 0.025, floorMaterial[room.color] || FLOOR_MATS.tile_warm, false, true);
+    });
   });
 
   const upperOpenings = [...PLAN3_UPPER_FLOOR.doors, ...PLAN3_UPPER_FLOOR.windows];
@@ -475,36 +557,28 @@ function buildPlan3UpperFloor() {
   ventPipe.position.set(ductWorld.x, baseY + ductH / 2, ductWorld.z);
   upperFloorGroup.add(ventPipe);
 
-  // Guard the open stairwell; keep the south-side arrival gap clear.
+  // Guard the compact stair opening; leave a west-side exit into the open hall.
   const guardBase = baseY + 0.025, guardTop = baseY + 1.02;
+  const openingExitHalf = 0.48;
+  const openingExitY0 = PLAN3_SPIRAL_STAIR.hy + stairDelta.y - openingExitHalf;
+  const openingExitY1 = PLAN3_SPIRAL_STAIR.hy + stairDelta.y + openingExitHalf;
   [
-    [op.x0 - 0.04, op.x0 + 0.035, op.y0, op.y1],
-    [op.x1 - 0.035, op.x1 + 0.04, op.y0, op.y1],
+    [op.x0, op.x1, op.y0 - 0.04, op.y0 + 0.035],
     [op.x0, op.x1, op.y1 - 0.035, op.y1 + 0.04],
-    [op.x0, 2.25, op.y0 - 0.04, op.y0 + 0.035],
+    [op.x1 - 0.035, op.x1 + 0.04, op.y0, op.y1],
+    [op.x0 - 0.04, op.x0 + 0.035, op.y0, openingExitY0],
+    [op.x0 - 0.04, op.x0 + 0.035, openingExitY1, op.y1],
   ].forEach(([x0, x1, y0, y1]) => addHouseBox(upperFloorGroup, x0, x1, y0, y1, guardBase, guardTop, MATS.frame, false, false));
 
-  // Continue the Plan 3 switchback stair from the first-floor landing to the terrace.
-  const rise = wallH / 16;
-  for (let i = 0; i < 4; i++) {
-    const y0 = 6.05 + i * 0.25;
-    addHouseBox(upperFloorGroup, 1.25, 2.25, y0, y0 + 0.25, baseY + i * rise, baseY + (i + 1) * rise, MATS.woodMed);
-  }
-  addHouseBox(upperFloorGroup, 1.25, 2.25, 7.05, 8.05, baseY + 4 * rise, baseY + 5 * rise, MATS.woodMed);
-  addHouseBox(upperFloorGroup, 2.25, 3.45, 7.55, 8.05, baseY + 5 * rise, baseY + 6 * rise, MATS.woodMed);
-  addHouseBox(upperFloorGroup, 2.35, 3.45, 7.05, 7.55, baseY + 6 * rise, baseY + 7 * rise, MATS.woodMed);
-  for (let i = 0; i < 9; i++) {
-    const yTop = 7.05 - i * 0.25;
-    const h = (8 + i) * rise;
-    addHouseBox(upperFloorGroup, 2.35, 3.45, yTop - 0.25, yTop, baseY + h - rise, baseY + h, MATS.woodMed);
-  }
-  addHouseBox(upperFloorGroup, 2.35, 3.45, 4.80, 5.05, baseY + wallH - 0.14, baseY + wallH, MATS.woodMed);
+  // Continue the Plan 3 spiral above the first-floor hall to the terrace.
+  const spiral = activeSpiralStair();
+  addSpiralStairFlight(upperFloorGroup, spiral.hx, spiral.hy, baseY + 0.02, wallH - 0.02, spiral);
 }
 
 function buildStructuralFrame() {
   structureGroup.clear();
   const length = activePlan.houseLengthM || HOUSE.lengthM;
-  const grid = getStructuralGrid(currentPlanId, length);
+  const grid = getStructuralGrid(currentPlanId, length, archDelta('stair'));
   const colMat = new THREE.MeshStandardMaterial({ color: 0x0891b2, metalness: 0.25, roughness: 0.52 });
   const beamMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.18, roughness: 0.58 });
   const lower = HOUSE.plinthHeightM;
@@ -1027,139 +1101,14 @@ function buildHouse() {
     clickableOpeningMeshes.push(mesh);
   });
 
-  // Compact stair starting behind the WC (y = 6.05): 4 steps north, turn right across rectangular landing steps, then climb south OVER the sunken WC.
   const stairP = P + 0.02;
-  const stairDelta = archDelta('stair');
-  const stepRun = 0.25;
-  const rise = HOUSE.wallHeightM / 16;
-  if (currentPlanId === 'plan1' || currentPlanId === 'plan2') {
-    const cx = SPIRAL_STAIR.hx + stairDelta.x;
-    const cy = SPIRAL_STAIR.hy + stairDelta.y;
-    const outerR = SPIRAL_STAIR.radiusM;
-    const innerR = 0.13;
-    const treadCount = SPIRAL_STAIR.treadCount;
-    const spiralRise = (WH - 0.02) / treadCount;
-    const startAngle = Math.PI;
-    const center = houseToWorld(cx, cy);
-    const stepAngle = Math.PI * 2 / treadCount;
-
-    // Seventeen radial treads wrap one turn around a compact central support post.
-    for (let i = 0; i < treadCount; i++) {
-      const a0 = startAngle + i * stepAngle;
-      const a1 = startAngle + (i + 1) * stepAngle;
-      const shape = new THREE.Shape();
-      shape.moveTo(innerR * Math.cos(a0), innerR * Math.sin(a0));
-      shape.lineTo(outerR * Math.cos(a0), outerR * Math.sin(a0));
-      shape.absarc(0, 0, outerR, a0, a1, false);
-      shape.lineTo(innerR * Math.cos(a1), innerR * Math.sin(a1));
-      shape.absarc(0, 0, innerR, a1, a0, true);
-      shape.closePath();
-      const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.085, bevelEnabled: false, curveSegments: 8 });
-      geometry.rotateX(-Math.PI / 2);
-      const tread = new THREE.Mesh(geometry, i % 2 ? MATS.woodMed : MATS.woodLight);
-      tread.position.set(center.x, stairP + (i + 1) * spiralRise - 0.085, center.z);
-      tread.scale.x = state.mirrorX ? -1 : 1;
-      tread.castShadow = true;
-      tread.receiveShadow = true;
-      houseGroup.add(tread);
-    }
-
-    const postHeight = WH - 0.02;
-    const centerPost = new THREE.Mesh(new THREE.CylinderGeometry(innerR * 0.85, innerR * 0.85, postHeight, 24), MATS.frame);
-    centerPost.position.set(center.x, stairP + postHeight / 2, center.z);
-    centerPost.castShadow = true;
-    centerPost.receiveShadow = true;
-    houseGroup.add(centerPost);
-
-    function addSpiralHandrail(radius) {
-      const points = [];
-      const segments = treadCount * 5;
-      const startT = 0.14, endT = 0.86;
-      for (let i = 0; i <= segments; i++) {
-        const t = startT + (i / segments) * (endT - startT);
-        const angle = startAngle + t * Math.PI * 2;
-        const p = houseToWorld(cx + radius * Math.cos(angle), cy + radius * Math.sin(angle));
-        points.push(new THREE.Vector3(p.x, stairP + t * postHeight + 0.94, p.z));
-      }
-      const curve = new THREE.CatmullRomCurve3(points);
-      const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, 0.022, 8, false), MATS.frame);
-      rail.castShadow = true;
-      houseGroup.add(rail);
-    }
-    addSpiralHandrail(outerR - 0.08);
-    addSpiralHandrail(innerR + 0.07);
-
-    // Light vertical balusters support the outer handrail along the full turn.
-    for (let i = 2; i < treadCount - 3; i += 2) {
-      const t = (i + 1) / treadCount;
-      const angle = startAngle + t * Math.PI * 2;
-      const p = houseToWorld(cx + (outerR - 0.08) * Math.cos(angle), cy + (outerR - 0.08) * Math.sin(angle));
-      const treadY = stairP + t * postHeight;
-      const baluster = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.90, 0.025), MATS.frame);
-      baluster.position.set(p.x, treadY + 0.45, p.z);
-      baluster.castShadow = true;
-      houseGroup.add(baluster);
-    }
-  } else {
-  // Flight 1 (west, 1.00 m): 4 steps from y = 6.05 to 7.05 (leaves y = 4.80..6.05 beside WC open!)
-  for (let i = 0; i < 4; i++) {
-    const y0 = 6.05 + i * stepRun + stairDelta.y;
-    const h = (i + 1) * rise;
-    addHouseBox(houseGroup, 1.25 + stairDelta.x, 2.25 + stairDelta.x, y0, y0 + stepRun, stairP + h - rise, stairP + h, MATS.woodMed);
-  }
-  // Turn-right split rectangular landing (steps 5, 6, 7 across y = 7.05..8.05)
-  addHouseBox(houseGroup, 1.25 + stairDelta.x, 2.25 + stairDelta.x, 7.05 + stairDelta.y, 8.05 + stairDelta.y, stairP + 5 * rise - 0.14, stairP + 5 * rise, MATS.woodMed);
-  addHouseBox(houseGroup, 2.25 + stairDelta.x, 3.45 + stairDelta.x, 7.55 + stairDelta.y, 8.05 + stairDelta.y, stairP + 6 * rise - rise, stairP + 6 * rise, MATS.woodMed);
-  addHouseBox(houseGroup, 2.35 + stairDelta.x, 3.45 + stairDelta.x, 7.05 + stairDelta.y, 7.55 + stairDelta.y, stairP + 7 * rise - rise, stairP + 7 * rise, MATS.woodMed);
-  // Flight 2 (east, 1.10 m): 9 treads from y = 7.05 down to 4.80 directly over the sunken Common WC, rising to terrace slab at step 17
-  for (let i = 0; i < 9; i++) {
-    const y1 = 7.05 - i * stepRun + stairDelta.y;
-    const h2 = (8 + i) * rise;
-    addHouseBox(houseGroup, 2.35 + stairDelta.x, 3.45 + stairDelta.x, y1 - stepRun, y1, stairP + h2 - rise, stairP + h2, MATS.woodMed);
-  }
-  // Sloped waist slab soffit beneath Flight 2 encloses the sunken under-stair Common WC ceiling cleanly.
-  {
-    const a = houseToWorld(2.90 + stairDelta.x, 7.05 + stairDelta.y);
-    const b = houseToWorld(2.90 + stairDelta.x, 4.80 + stairDelta.y);
-    const dz = b.z - a.z;
-    const dy = 10 * rise;
-    const len = Math.hypot(dz, dy);
-    const soffit = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.10, len), MATS.intWall);
-    soffit.position.set((a.x + b.x) / 2, stairP + 12 * rise - 0.085, (a.z + b.z) / 2);
-    soffit.rotation.x = -Math.atan2(dy, dz);
-    soffit.castShadow = true;
-    soffit.receiveShadow = true;
-    houseGroup.add(soffit);
-  }
-  // Sloped steel handrails & posts follow both flights.
-  function addStairRail(x, y0, y1, h0, h1) {
-    const a = houseToWorld(x, y0), b = houseToWorld(x, y1);
-    const start = new THREE.Vector3(a.x, stairP + h0, a.z);
-    const end = new THREE.Vector3(b.x, stairP + h1, b.z);
-    const axis = new THREE.Vector3().subVectors(end, start);
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.055, axis.length()), MATS.frame);
-    rail.position.copy(start).add(end).multiplyScalar(0.5);
-    rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis.normalize());
-    rail.castShadow = true;
-    houseGroup.add(rail);
-    [[a, h0 - 0.90, h0], [b, h1 - 0.90, h1]].forEach(([pt, hb, ht]) => {
-      const postH = Math.max(0.45, ht - hb);
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.04, postH, 0.04), MATS.frame);
-      post.position.set(pt.x, stairP + hb + postH / 2, pt.z);
-      post.castShadow = true;
-      houseGroup.add(post);
-    });
-  }
-  addStairRail(1.25 + stairDelta.x, 6.08 + stairDelta.y, 7.05 + stairDelta.y, 0.92, 1.65);
-  addStairRail(2.25 + stairDelta.x, 6.08 + stairDelta.y, 7.05 + stairDelta.y, 0.92, 1.65);
-  addStairRail(2.35 + stairDelta.x, 7.05 + stairDelta.y, 4.85 + stairDelta.y, 2.18, 4.00);
-  addStairRail(3.40 + stairDelta.x, 7.05 + stairDelta.y, 4.85 + stairDelta.y, 2.18, 4.00);
-  }
+  const groundStair = activeSpiralStair();
+  addSpiralStairFlight(houseGroup, groundStair.hx, groundStair.hy, stairP, WH - 0.02, groundStair);
 
   const archHitMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
   const bathDelta = archDelta('commonBath');
   [
-    { id: 'stair', x0: currentPlanId === 'plan1' || currentPlanId === 'plan2' ? SPIRAL_STAIR.hx + stairDelta.x - SPIRAL_STAIR.radiusM : 1.25 + stairDelta.x, x1: currentPlanId === 'plan1' || currentPlanId === 'plan2' ? SPIRAL_STAIR.hx + stairDelta.x + SPIRAL_STAIR.radiusM : 3.45 + stairDelta.x, y0: currentPlanId === 'plan1' || currentPlanId === 'plan2' ? SPIRAL_STAIR.hy + stairDelta.y - SPIRAL_STAIR.radiusM : 4.80 + stairDelta.y, y1: currentPlanId === 'plan1' || currentPlanId === 'plan2' ? SPIRAL_STAIR.hy + stairDelta.y + SPIRAL_STAIR.radiusM : 8.05 + stairDelta.y },
+    { id: 'stair', x0: groundStair.hx - groundStair.radiusM, x1: groundStair.hx + groundStair.radiusM, y0: groundStair.hy - groundStair.radiusM, y1: groundStair.hy + groundStair.radiusM },
     { id: 'commonBath', x0: 2.25 + bathDelta.x, x1: 3.45 + bathDelta.x, y0: 4.68 + bathDelta.y, y1: 6.15 + bathDelta.y },
   ].forEach((hit) => {
     const p0 = houseToWorld(hit.x0, hit.y0), p1 = houseToWorld(hit.x1, hit.y1);
@@ -1200,12 +1149,10 @@ function buildRoof() {
 
   const houseLen = activePlan.houseLengthM || HOUSE.lengthM;
   const stairDelta = archDelta('stair');
-  const spiralCx = SPIRAL_STAIR.hx + stairDelta.x;
-  const spiralCy = SPIRAL_STAIR.hy + stairDelta.y;
-  const spiralRadius = SPIRAL_STAIR.openingHalfM;
-  const op = currentPlanId === 'plan1' || currentPlanId === 'plan2'
-    ? { x0: spiralCx - spiralRadius, x1: spiralCx + spiralRadius, y0: spiralCy - spiralRadius, y1: spiralCy + spiralRadius }
-    : { ...TERRACE_OPENING, x0: TERRACE_OPENING.x0 + stairDelta.x, x1: TERRACE_OPENING.x1 + stairDelta.x, y0: TERRACE_OPENING.y0 + stairDelta.y, y1: (currentPlanId === 'plan3' ? 8.05 : TERRACE_OPENING.y1) + stairDelta.y };
+  const spiral = activeSpiralStair();
+  const op = currentPlanId === 'plan3'
+    ? getPlan3StairOpening(stairDelta.x, stairDelta.y)
+    : { x0: spiral.hx - spiral.openingHalfM, x1: spiral.hx + spiral.openingHalfM, y0: spiral.hy - spiral.openingHalfM, y1: spiral.hy + spiral.openingHalfM };
   // 4 non-overlapping slab regions around the Stairwell Cutout Opening (x0..x1, y0..y1)
   const slabPieces = [
     [-3.65, 3.65, 0.00, op.y0],       // South terrace section
@@ -1252,8 +1199,8 @@ function buildRoof() {
 
   // Safety glass and steel guard the reduced spiral opening; leave the west step-out aligned with the stair entry.
   const rTop = pBot + 0.92;
-  if (currentPlanId === 'plan1' || currentPlanId === 'plan2') {
-    const exitY0 = spiralCy - 0.43, exitY1 = spiralCy + 0.43;
+  if (currentPlanId === 'plan1' || currentPlanId === 'plan2' || currentPlanId === 'plan3') {
+    const exitY0 = spiral.hy - 0.48, exitY1 = spiral.hy + 0.48;
     [
       [op.x0, op.x1, op.y1 - 0.02, op.y1 + 0.04],
       [op.x0 - 0.04, op.x0 + 0.02, op.y0, exitY0],
@@ -2022,10 +1969,10 @@ function buildLabels() {
 
   // Room labels
   if (!(currentPlanId === 'plan3' && state.buildingView === 'upper')) stats.roomStats.forEach((r) => {
-    const sd = r.id === 'staircase' ? archDelta('stair') : { x: 0, y: 0 };
     const bd = r.id === 'common_bath' ? archDelta('commonBath') : { x: 0, y: 0 };
-    const cx = r.id === 'staircase' ? 2.35 + sd.x : (r.x0 + r.x1) / 2 + bd.x;
-    const cy = r.id === 'staircase' ? 7.55 + sd.y : (r.y0 + r.y1) / 2 + bd.y;
+    const activeStair = r.id === 'staircase' ? activeSpiralStair() : null;
+    const cx = activeStair ? activeStair.hx : (r.x0 + r.x1) / 2 + bd.x;
+    const cy = activeStair ? activeStair.hy : (r.y0 + r.y1) / 2 + bd.y;
     const w = houseToWorld(cx, cy);
     const el = document.createElement('div');
     el.className = 'label-pill room-label';
@@ -2037,11 +1984,19 @@ function buildLabels() {
 
   if (currentPlanId === 'plan3' && state.buildingView !== 'ground') {
     const upperBase = HOUSE.plinthHeightM + HOUSE.wallHeightM;
-    PLAN3_UPPER_FLOOR.rooms.filter((r) => ['upper_bed1', 'upper_bed2', 'upper_bed3', 'upper_bath1', 'upper_bath2', 'upper_bath3', 'upper_north_landing'].includes(r.id)).forEach((r) => {
-      const w = houseToWorld((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2);
+    const upperLayout = getPlan3UpperFloorLayout(archDelta('stair').x, archDelta('stair').y);
+    PLAN3_UPPER_FLOOR.rooms.filter((r) => ['upper_bed1', 'upper_bed2', 'upper_bed3', 'upper_bath1', 'upper_bath2', 'upper_bath3', 'upper_landing', 'upper_north_landing'].includes(r.id)).forEach((r) => {
+      const labelX = r.labelHx ?? (r.x0 + r.x1) / 2;
+      const labelY = r.id === 'upper_north_landing' ? (upperLayout.northLanding.y0 + upperLayout.northLanding.y1) / 2 : r.labelHy ?? (r.y0 + r.y1) / 2;
+      const w = houseToWorld(labelX, labelY);
       const label = document.createElement('div');
       label.className = 'label-pill room-label';
-      label.innerHTML = `<strong>${r.name}</strong><span>${fmtLength(r.x1 - r.x0)} × ${fmtLength(r.y1 - r.y0)}</span><span>${fmtArea(r.areaM2, r.areaM2 * 10.7639)}</span>`;
+      const geometry = r.id === 'upper_landing' ? upperLayout.landing
+        : r.id === 'upper_north_landing' ? upperLayout.northLanding : r;
+      const roomAreaM2 = r.id === 'upper_landing' ? upperLayout.landingAreaM2
+        : r.id === 'upper_north_landing' ? (geometry.x1 - geometry.x0) * (geometry.y1 - geometry.y0)
+          : r.areaM2;
+      label.innerHTML = `<strong>${r.name}</strong><span>${r.id === 'upper_landing' ? `Hall around Ø ${(PLAN3_SPIRAL_STAIR.radiusM * 2).toFixed(2)} m stair` : `${fmtLength(geometry.x1 - geometry.x0)} × ${fmtLength(geometry.y1 - geometry.y0)}`}</span><span>${fmtArea(roomAreaM2, roomAreaM2 * 10.7639)}</span>`;
       labelsLayer.appendChild(label);
       labelAnchorEls.push({ el: label, pos: new THREE.Vector3(w.x, upperBase + 1.55, w.z) });
     });
