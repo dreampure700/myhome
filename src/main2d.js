@@ -225,8 +225,8 @@ function renderPlan3UpperFloorSVG() {
   textEl('DUCT', { x: vent.x + vent.w / 2, y: vent.y + vent.h / 2 + 2, 'font-size': 5.8, 'font-weight': 800, fill: '#0e7490', 'text-anchor': 'middle' }, svg);
   drawDimLine(svg, tx(-3.65), ty(0), tx(3.65), ty(0), fmtLen(7.30), 14, false);
   drawDimLine(svg, tx(-3.85), ty(0), tx(-3.85), ty(12.60), fmtLen(12.60), -13, true);
-  textEl('PLAN 3 · FIRST FLOOR • 3 EQUAL BEDROOMS + 3 EQUAL ENSUITES', { x: 0, y: -845, 'font-size': 11, 'font-weight': 800, fill: '#0f172a', 'text-anchor': 'middle' }, svg);
-  textEl('Baths 1–2 stack over ground-floor baths; Bath 3 has a dedicated vertical soil/vent riser.', { x: 0, y: 186, 'font-size': 7.6, 'font-weight': 700, fill: '#475569', 'text-anchor': 'middle' }, svg);
+  textEl('PLAN 3 · FIRST FLOOR • 3 ENSUITE BEDROOMS OVER KITCHEN WING + OPEN HALL', { x: 0, y: -845, 'font-size': 11, 'font-weight': 800, fill: '#0f172a', 'text-anchor': 'middle' }, svg);
+  textEl('All bedrooms align over the west kitchen wing; the open east hall connects stair landing to each bedroom door.', { x: 0, y: 186, 'font-size': 7.6, 'font-weight': 700, fill: '#475569', 'text-anchor': 'middle' }, svg);
 }
 
 function renderStructuralPlanSVG() {
@@ -1194,7 +1194,7 @@ function renderTables() {
 
   // Wall footprint is measured from the modeled 10-inch wall rectangles; net usable excludes it.
   document.getElementById('room-tfoot').innerHTML = upperMode ? `
-    <tr><td><strong>First-Floor Room / Landing Zones</strong></td><td colspan="2">3 equal bedrooms + 3 equal ensuites</td><td class="num">${carpetSqM.toFixed(2)}</td><td class="num">${carpetSqFt.toFixed(1)}</td><td class="num">100%</td></tr>
+    <tr><td><strong>First-Floor Rooms / Hall</strong></td><td colspan="2">3 equal ensuites over kitchen wing + open stair hall</td><td class="num">${carpetSqM.toFixed(2)}</td><td class="num">${carpetSqFt.toFixed(1)}</td><td class="num">100%</td></tr>
     <tr><td>Gross upper footprint</td><td>${HOUSE.widthM.toFixed(2)} m × ${PLAN3_UPPER_FLOOR.lengthM.toFixed(2)} m</td><td>${fmtFeetInches(HOUSE.widthM)} × ${fmtFeetInches(PLAN3_UPPER_FLOOR.lengthM)}</td><td class="num">${upperGrossSqM.toFixed(2)}</td><td class="num">${(upperGrossSqM * 10.76391).toFixed(1)}</td><td class="num">—</td></tr>
     <tr><td>Stairwell opening (no slab)</td><td>${(PLAN3_UPPER_FLOOR.stairOpening.x1 - PLAN3_UPPER_FLOOR.stairOpening.x0).toFixed(2)} m × ${(PLAN3_UPPER_FLOOR.stairOpening.y1 - PLAN3_UPPER_FLOOR.stairOpening.y0).toFixed(2)} m</td><td colspan="1">Through both floors</td><td class="num">−${upperOpeningSqM.toFixed(2)}</td><td class="num">−${(upperOpeningSqM * 10.76391).toFixed(1)}</td><td class="num">—</td></tr>
     <tr><td>${WALL_THICKNESS_IN}″ wall footprint area (door openings excluded)</td><td>${WALL_THICKNESS_M.toFixed(3)} m thickness</td><td>${WALL_THICKNESS_IN} in thickness</td><td class="num">${upperWallSqM.toFixed(2)}</td><td class="num">${(upperWallSqM * 10.76391).toFixed(1)}</td><td class="num">—</td></tr>
@@ -1495,10 +1495,10 @@ function syncPlanChrome2D() {
       drawingNote.textContent = 'Preliminary column and beam grid only. Structural sections, reinforcement, foundations, soil capacity, wind and seismic actions require project-specific engineering before construction.';
     }
   } else if (state.drawingMode === 'upper' && currentPlanId === 'plan3') {
-    if (heading) heading.textContent = 'Plan 3 · First Floor (3 Bedrooms + 3 Attached Bathrooms)';
+    if (heading) heading.textContent = 'Plan 3 · First Floor over Kitchen Wing (3 Bedrooms + 3 Attached Bathrooms)';
     if (drawingNote) {
       drawingNote.classList.remove('warning');
-      drawingNote.textContent = 'Bedrooms and ensuites use matching room areas; Bath 1 and Bath 2 stack over ground-floor bathrooms, while Bath 3 uses a dedicated soil/vent riser.';
+      drawingNote.textContent = 'All three equal bedrooms sit over the ground-floor kitchen wing. An open hall carries the stair landing to each bedroom; every bedroom has its own attached bathroom.';
     }
   } else {
     if (heading) heading.textContent = 'Detailed 2D Ground Floor Plan';
@@ -1512,11 +1512,11 @@ function syncPlanChrome2D() {
     notesEl.innerHTML = state.drawingMode === 'structure'
       ? `<strong>Structure concept:</strong> Column grid lines A–C and 1–${getStructuralGrid(currentPlanId, activePlan.houseLengthM || HOUSE.lengthM).yAxes.length} align with exterior walls and the central spine. The stairwell receives perimeter trim beams. Plan 3 continues the same grid through the upper floor. This is a coordination concept only; member and foundation design must use verified site survey, geotechnical data, building loads, wind and seismic parameters under current applicable Indian standards.`
       : state.drawingMode === 'upper' && currentPlanId === 'plan3'
-      ? `<strong>Plan 3 first floor:</strong> Three matching bedrooms and three matching attached bathrooms. Room dimensions show clear internal sizes after the ${WALL_THICKNESS_IN}-inch (${(WALL_THICKNESS_M * 100).toFixed(1)} cm) walls; Bath 1 and Bath 2 stack over the ground-floor bathrooms, while Bath 3 has a dedicated service riser. The stairwell remains open through the slab.`
+      ? `<strong>Plan 3 first floor:</strong> Three matching bedrooms sit in the west wing above the ground-floor kitchen. The remaining east side is an open hall from the stair landing to all three bedroom doors. Each bedroom has a private attached bathroom; Bath 1 and Bath 2 align over the ground-floor bathrooms and Bath 3 has a dedicated service riser. Room dimensions show clear internal sizes after the ${WALL_THICKNESS_IN}-inch (${(WALL_THICKNESS_M * 100).toFixed(1)} cm) walls; the stairwell stays open through the slab.`
       : currentPlanId === 'plan3'
       ? `<strong>Architectural Notes (Plan 3):</strong>
       (1) This <strong>compact 2-bedroom rectangular plan (7.30 × 12.60 m)</strong> duplicates Plan 1 without Bedroom 3, Bath 3, or the Laundry room, expanding the Dining Room north to align flush with the West Kitchen for a clean rectangular footprint. Roughly <strong>58% of the 5.735-cent site</strong> stays open.
-      (2) Plan 3 adds a full upper floor with <strong>three equal bedrooms and three equal attached bathrooms</strong>; the stairwell opening continues through both slabs. Use the Structure tab to inspect the preliminary column, beam and stair-trim grid.
+      (2) Plan 3 adds a full upper floor with <strong>three equal bedrooms above the west kitchen wing and an open east hall</strong>; the stair landing connects to all bedroom doors, each with its own attached bathroom. Use the Structure tab to inspect the preliminary column, beam and stair-trim grid.
       (3) North-wing layout: Expanded Dining opens west via <strong>D_KITCH</strong> into the West Kitchen, which gains direct north rear-yard access via <strong>D6</strong> and north window <strong>W8</strong>, while Dining gains north window <strong>W4</strong> alongside east window <strong>W2</strong>. Clear room dimensions are listed after wall thickness is deducted.`
       : currentPlanId === 'plan2'
       ? `<strong>Architectural Notes (Plan 2):</strong>

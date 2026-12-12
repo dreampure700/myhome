@@ -2037,7 +2037,7 @@ function buildLabels() {
 
   if (currentPlanId === 'plan3' && state.buildingView !== 'ground') {
     const upperBase = HOUSE.plinthHeightM + HOUSE.wallHeightM;
-    PLAN3_UPPER_FLOOR.rooms.filter((r) => ['upper_bed1', 'upper_bed2', 'upper_bed3', 'upper_bath1', 'upper_bath2', 'upper_bath3', 'upper_lounge'].includes(r.id)).forEach((r) => {
+    PLAN3_UPPER_FLOOR.rooms.filter((r) => ['upper_bed1', 'upper_bed2', 'upper_bed3', 'upper_bath1', 'upper_bath2', 'upper_bath3', 'upper_lounge', 'upper_landing', 'upper_north_landing', 'upper_linen'].includes(r.id)).forEach((r) => {
       const w = houseToWorld((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2);
       const label = document.createElement('div');
       label.className = 'label-pill room-label';

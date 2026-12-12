@@ -5,7 +5,7 @@ import {
 
 export const PLAN3_UPPER_FLOOR = {
   id: 'plan3-upper',
-  title: 'Plan 3 · First Floor',
+  title: 'Plan 3 · First Floor over Kitchen Wing',
   lengthM: 12.60,
   stairOpening: { x0: 1.25, x1: 3.45, y0: 4.80, y1: 8.05 },
   rooms: [
@@ -15,10 +15,10 @@ export const PLAN3_UPPER_FLOOR = {
     { id: 'upper_bed2', name: 'Bedroom 2', x0: -3.45, x1: 0.15, y0: 5.5667, y1: 8.9334, color: '#e2ecdf', areaM2: 12.12 },
     { id: 'upper_bed3', name: 'Bedroom 3', x0: -3.45, x1: 0.15, y0: 9.0334, y1: 12.40, color: '#eae0f0', areaM2: 12.12 },
     { id: 'upper_bath3', name: 'Ensuite 3', x0: 0.30, x1: 2.05, y0: 10.623, y1: 12.40, color: '#d4ebf2', areaM2: 3.15 },
-    { id: 'upper_lounge', name: 'Family Lounge', x0: 0.30, x1: 3.45, y0: 0.20, y1: 4.68, color: '#e5ead8', areaM2: 14.11 },
-    { id: 'upper_landing', name: 'Stair Landing', x0: 0.30, x1: 1.25, y0: 4.80, y1: 8.05, color: '#ebe4d6', areaM2: 3.09 },
-    { id: 'upper_north_landing', name: 'Landing / Study', x0: 0.30, x1: 3.45, y0: 8.05, y1: 10.50, color: '#e5ead8', areaM2: 7.72 },
-    { id: 'upper_linen', name: 'Linen / Service Niche', x0: 2.05, x1: 3.45, y0: 10.60, y1: 12.40, color: '#efe7d6', areaM2: 2.52 },
+    { id: 'upper_lounge', name: 'Open Hall / Lounge', x0: 0.30, x1: 3.45, y0: 0.20, y1: 4.68, color: '#e5ead8', areaM2: 14.11 },
+    { id: 'upper_landing', name: 'Stair Hall / Landing', x0: 0.30, x1: 1.25, y0: 4.80, y1: 8.05, color: '#ebe4d6', areaM2: 3.09 },
+    { id: 'upper_north_landing', name: 'Open Hall · Bedroom Access', x0: 0.30, x1: 3.45, y0: 8.05, y1: 10.50, color: '#e5ead8', areaM2: 7.72 },
+    { id: 'upper_linen', name: 'Open Hall / Reading Nook', x0: 2.15, x1: 3.45, y0: 10.60, y1: 12.40, color: '#efe7d6', areaM2: 2.34 },
   ],
   walls: [
     { id: 'u_ext_south', x0: -3.65, y0: 0.00, x1: 3.65, y1: 0.20, exterior: true },
@@ -32,7 +32,6 @@ export const PLAN3_UPPER_FLOOR = {
     { id: 'u_bed2_north', x0: -3.45, y0: 8.9410, x1: 0.15, y1: 9.0410 },
     { id: 'u_bed3_bath_south', x0: 0.30, y0: 10.523, x1: 2.05, y1: 10.623 },
     { id: 'u_bed3_bath_east', x0: 2.05, y0: 10.60, x1: 2.15, y1: 12.40 },
-    { id: 'u_bed3_hall', x0: 0.30, y0: 8.00, x1: 3.45, y1: 8.10 },
   ],
   doors: [
     { id: 'U-D1', label: 'Bedroom 1', wallId: 'u_spine', orientation: 'V', x: 0.225, y0: 2.42, y1: 3.30 },
@@ -41,7 +40,6 @@ export const PLAN3_UPPER_FLOOR = {
     { id: 'U-D4', label: 'Bedroom 2', wallId: 'u_spine', orientation: 'V', x: 0.225, y0: 6.12, y1: 7.00 },
     { id: 'U-D5', label: 'Bedroom 3', wallId: 'u_spine', orientation: 'V', x: 0.225, y0: 9.15, y1: 10.03 },
     { id: 'U-D6', label: 'Ensuite 3', wallId: 'u_spine', orientation: 'V', x: 0.225, y0: 10.76, y1: 11.52 },
-    { id: 'U-D7', label: 'North landing', wallId: 'u_bed3_hall', orientation: 'H', x0: 0.47, x1: 1.22, y: 8.05 },
   ],
   windows: [
     { id: 'U-W0', label: 'Family Lounge', wallId: 'u_ext_south', orientation: 'H', x0: 0.72, x1: 2.78, y: 0.10, sill: 0.85, height: 1.50 },
