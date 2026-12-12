@@ -2117,7 +2117,7 @@ function updateLabelsPosition() {
 }
 
 function rebuildAll() {
-  siteGroup.visible = state.showYard;
+  siteGroup.visible = state.showYard && !state.showStructure;
   buildSite();
   buildHouse();
   buildRoof();
@@ -2714,7 +2714,8 @@ const structureViewButton = document.getElementById('toggle-structure-view');
 if (structureViewButton) structureViewButton.addEventListener('click', () => {
   state.showStructure = !state.showStructure;
   structureViewButton.classList.toggle('active', state.showStructure);
-  structureViewButton.textContent = state.showStructure ? '✓ Structural frame shown' : 'Show column & beam frame';
+  structureViewButton.setAttribute('aria-pressed', String(state.showStructure));
+  structureViewButton.textContent = state.showStructure ? '✓ Structure only shown' : 'Show structure only';
   rebuildAll();
 });
 
@@ -2728,7 +2729,7 @@ document.querySelectorAll('[data-light]').forEach((btn) => {
 
 document.getElementById('toggle-yard').addEventListener('change', (e) => {
   state.showYard = e.target.checked;
-  siteGroup.visible = state.showYard;
+  siteGroup.visible = state.showYard && !state.showStructure;
 });
 
 document.getElementById('toggle-furniture').addEventListener('change', (e) => {
@@ -2771,7 +2772,8 @@ function syncPlanChrome() {
   document.querySelectorAll('[data-building-view]').forEach((button) => button.classList.toggle('active', button.dataset.buildingView === state.buildingView));
   if (structureViewButton) {
     structureViewButton.classList.toggle('active', state.showStructure);
-    structureViewButton.textContent = state.showStructure ? '✓ Structural frame shown' : 'Show column & beam frame';
+    structureViewButton.setAttribute('aria-pressed', String(state.showStructure));
+    structureViewButton.textContent = state.showStructure ? '✓ Structure only shown' : 'Show structure only';
   }
   document.querySelectorAll('a[href^="2d-plan.html"]').forEach((link) => {
     link.setAttribute('href', `2d-plan.html?plan=${currentPlanId}`);

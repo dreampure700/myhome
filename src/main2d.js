@@ -1489,10 +1489,12 @@ function syncPlanChrome2D() {
   const heading = document.getElementById('floorplan-heading-2d');
   const drawingNote = document.getElementById('drawing-note-2d');
   if (state.drawingMode === 'structure') {
-    if (heading) heading.textContent = 'Concept Structural Grid Plan';
+    if (heading) heading.textContent = `${currentPlanId.toUpperCase()} · Structure Only`;
     if (drawingNote) {
       drawingNote.classList.add('warning');
-      drawingNote.textContent = 'Preliminary column and beam grid only. Structural sections, reinforcement, foundations, soil capacity, wind and seismic actions require project-specific engineering before construction.';
+      drawingNote.textContent = currentPlanId === 'plan3'
+        ? 'Plan 3 structure-only grid: columns and beams continue through both floors around the stair opening.'
+        : `${currentPlanId === 'plan1' ? 'Plan 1' : 'Plan 2'} structure-only grid: ground-floor columns and beams with the spiral stair opening marked.`;
     }
   } else if (state.drawingMode === 'upper' && currentPlanId === 'plan3') {
     if (heading) heading.textContent = 'Plan 3 · First Floor over Kitchen Wing (3 Bedrooms + 3 Attached Bathrooms)';
@@ -1510,7 +1512,7 @@ function syncPlanChrome2D() {
   const notesEl = document.getElementById('plan-notes-2d');
   if (notesEl) {
     notesEl.innerHTML = state.drawingMode === 'structure'
-      ? `<strong>Structure concept:</strong> Column grid lines A–C and 1–${getStructuralGrid(currentPlanId, activePlan.houseLengthM || HOUSE.lengthM).yAxes.length} align with exterior walls and the central spine. The stairwell receives perimeter trim beams. Plan 3 continues the same grid through the upper floor. This is a coordination concept only; member and foundation design must use verified site survey, geotechnical data, building loads, wind and seismic parameters under current applicable Indian standards.`
+      ? `<strong>Structure-only view (${currentPlanId.toUpperCase()}):</strong> Column grid lines A–C and 1–${getStructuralGrid(currentPlanId, activePlan.houseLengthM || HOUSE.lengthM).yAxes.length} align with exterior walls and the central spine. The stair opening has a perimeter trim-beam outline. Plan 3 continues the frame through both floors; Plans 1 and 2 show their ground-floor frame. This concept view does not size members, reinforcement or foundations; final structural design needs verified site, soil and loading data.`
       : state.drawingMode === 'upper' && currentPlanId === 'plan3'
       ? `<strong>Plan 3 first floor:</strong> Three matching bedrooms sit in the west wing above the ground-floor kitchen. The remaining east side is an open hall from the stair landing to all three bedroom doors. Each bedroom has a private attached bathroom; Bath 1 and Bath 2 align over the ground-floor bathrooms and Bath 3 has a dedicated service riser. Room dimensions show clear internal sizes after the ${WALL_THICKNESS_IN}-inch (${(WALL_THICKNESS_M * 100).toFixed(1)} cm) walls; the stairwell stays open through the slab.`
       : currentPlanId === 'plan3'
