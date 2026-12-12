@@ -927,6 +927,11 @@ export function loadLayoutState(planId = 'plan1') {
       const savedOpenings = parsed?.openings && typeof parsed.openings === 'object'
         ? Object.fromEntries(Object.entries(parsed.openings).filter(([, v]) => Number.isFinite(v?.offsetM)).map(([id, v]) => [id, { offsetM: v.offsetM }]))
         : {};
+      const savedElectricalPoints = parsed?.electricalPoints && typeof parsed.electricalPoints === 'object'
+        ? Object.fromEntries(Object.entries(parsed.electricalPoints)
+          .filter(([, v]) => Number.isFinite(v?.hx) && Number.isFinite(v?.hy))
+          .map(([id, v]) => [id, { hx: v.hx, hy: v.hy }]))
+        : {};
       if (serviceRearranged) {
         delete savedOpenings.D6;
         delete savedOpenings.D8;
@@ -1021,6 +1026,7 @@ export function loadLayoutState(planId = 'plan1') {
           },
         },
         openings: savedOpenings,
+        electricalPoints: savedElectricalPoints,
         furniture,
       };
     }
@@ -1032,6 +1038,7 @@ export function loadLayoutState(planId = 'plan1') {
     housePlacement: { ...DEFAULT_HOUSE_PLACEMENT },
     architecture: structuredClone(DEFAULT_ARCHITECTURE),
     openings: {},
+    electricalPoints: {},
     furniture: defaults.map((it) => ({ ...it })),
   };
 }
@@ -1057,6 +1064,7 @@ export function resetLayoutState(planId = 'plan1') {
     housePlacement: { ...DEFAULT_HOUSE_PLACEMENT },
     architecture: structuredClone(DEFAULT_ARCHITECTURE),
     openings: {},
+    electricalPoints: {},
     furniture: plan.defaultFurniture.map((it) => ({ ...it })),
   };
 }

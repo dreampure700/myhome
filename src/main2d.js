@@ -7,6 +7,7 @@ import {
   PLAN3_SPIRAL_STAIR, PLAN3_UPPER_FLOOR, getPlan3StairOpening,
   getPlan3UpperFloorLayout, getStructuralGrid,
 } from './structureData.js';
+import { buildElectricalLayout } from './electricalData.js';
 import { WALL_THICKNESS_IN, WALL_THICKNESS_M } from './wallGeometry.js';
 import { initPWA } from './pwa.js';
 
@@ -118,8 +119,10 @@ const state = {
   unitMode: getInitialUnitMode(), // 'both' | 'ft' | 'm'
   editMode: false,
   selectedFurnitureId: null,
-  drawingMode: 'ground', // 'ground' | 'upper' | 'structure'
+  drawingMode: 'ground', // 'ground' | 'upper' | 'structure' | 'electrical'
+  electricalFloor: 'ground', // 'ground' | 'upper' for Plan 3
 };
+let currentElectricalPoints = [];
 
 function fmtLen(m) {
   if (state.unitMode === 'm') return `${m.toFixed(2)} m`;
@@ -320,6 +323,143 @@ function renderStructuralPlanSVG() {
   textEl('PRELIMINARY GRID ONLY • Sections, reinforcement, footing sizes and soil capacity require a licensed structural engineer.', { x: 0, y: 183, 'font-size': 7.1, 'font-weight': 700, fill: '#9a3412', 'text-anchor': 'middle' }, svg);
 }
 
+function renderElectricalPlanSVG() {
+  const upperMode = currentPlanId === 'plan3' && state.electricalFloor === 'upper';
+  let rooms;
+  if (upperMode) {
+    const upperLayout = getPlan3UpperFloorLayout(archDelta('stair').x, archDelta('stair').y);
+    rooms = PLAN3_UPPER_FLOOR.rooms.map((room) => {
+      const geometry = room.id === 'upper_landing' ? upperLayout.landing
+        : room.id === 'upper_north_landing' ? upperLayout.northLanding : room;
+      return { ...room, ...geometry };
+    });
+  } else {
+    rooms = activePlan.rooms.map((room) => {
+      const shift = room.id === 'common_bath' ? archDelta('commonBath') : { x: 0, y: 0 };
+      return { ...room, x0: room.x0 + shift.x, x1: room.x1 + shift.x, y0: room.y0 + shift.y, y1: room.y1 + shift.y };
+    });
+  }
+
+  const electrical = buildElectricalLayout({
+    planId: currentPlanId,
+    floor: upperMode ? 'upper' : 'ground',
+    rooms,
+    furniture: layoutState.furniture,
+    electricalPointPositions: layoutState.electricalPoints,
+  });
+  currentElectricalPoints = electrical.points;
+  const svg = createDrawingSvg();
+  const houseLength = upperMode ? PLAN3_UPPER_FLOOR.lengthM : (activePlan.houseLengthM || HOUSE.lengthM);
+
+  rooms.forEach((room) => {
+    const r = rectFromHouse(room.x0, room.x1, room.y0, room.y1);
+    el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: room.color || '#f8fafc', 'fill-opacity': 0.16, stroke: '#94a3b8', 'stroke-width': 0.9 }, svg);
+    const short = (room.shortName || room.name || '').replace(/\s*\([^)]*\)/g, '').toUpperCase();
+    if (r.w > 62 && r.h > 42 && short) {
+      const cx = tx((room.x0 + room.x1) / 2);
+      const labelY = ty(room.y1 - 0.20);
+      textEl(short, { x: cx, y: labelY, 'font-size': 6.0, 'font-weight': 800, fill: '#64748b', 'text-anchor': 'middle', 'paint-order': 'stroke', stroke: '#ffffff', 'stroke-width': 2.5 }, svg);
+    }
+  });
+
+  const outer = rectFromHouse(-3.65, 3.65, 0, houseLength);
+  el('rect', { x: outer.x, y: outer.y, width: outer.w, height: outer.h, fill: 'none', stroke: '#475569', 'stroke-width': 1.6 }, svg);
+
+  const drawRoute = (points, color, width = 1.5, dash = '5,4', opacity = 0.42) => {
+    const d = points.map((p, i) => `${i ? 'L' : 'M'} ${tx(p.hx)} ${ty(p.hy)}`).join(' ');
+    el('path', { d, fill: 'none', stroke: color, 'stroke-width': width, 'stroke-dasharray': dash, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', opacity, 'vector-effect': 'non-scaling-stroke' }, svg);
+  };
+
+  if (upperMode) {
+    const riser = electrical.points.find((point) => point.type === 'riser');
+    if (riser) drawRoute([riser, { hx: riser.hx, hy: electrical.panel.hy }, electrical.panel], '#334155', 2.2, '3,3', 0.72);
+  } else {
+    const meter = electrical.points.find((point) => point.type === 'meter');
+    if (meter) drawRoute([meter, electrical.panel], '#0f172a', 2.4, 'none', 0.78);
+  }
+
+  electrical.circuitInfo.forEach((circuit) => {
+    const terminals = electrical.points.filter((point) => point.circuit === circuit.id && !['panel', 'meter', 'earth', 'riser'].includes(point.type));
+    if (!terminals.length) return;
+    const top = Math.max(electrical.panel.hy + 0.25, Math.min(houseLength - 0.25, electrical.maxY - 0.25));
+    drawRoute([electrical.panel, { hx: circuit.busX, hy: electrical.panel.hy }, { hx: circuit.busX, hy: top }], circuit.color, 1.25, '4,4', 0.38);
+    terminals.forEach((terminal) => {
+      drawRoute([{ hx: circuit.busX, hy: terminal.hy }, terminal], circuit.color, 0.95, '3,4', 0.30);
+    });
+  });
+
+  if (upperMode) {
+    const opening = getPlan3StairOpening(archDelta('stair').x, archDelta('stair').y);
+    const openingRect = rectFromHouse(opening.x0, opening.x1, opening.y0, opening.y1);
+    el('rect', { x: openingRect.x, y: openingRect.y, width: openingRect.w, height: openingRect.h, fill: '#fff7ed', 'fill-opacity': 0.25, stroke: '#ea580c', 'stroke-width': 1.4, 'stroke-dasharray': '5,3' }, svg);
+    textEl('STAIR OPENING', { x: openingRect.x + openingRect.w / 2, y: openingRect.y + openingRect.h / 2, 'font-size': 6.0, 'font-weight': 800, fill: '#c2410c', 'text-anchor': 'middle' }, svg);
+  }
+
+  electrical.points.forEach((point) => {
+    const x = tx(point.hx), y = ty(point.hy);
+    const group = el('g', {
+      transform: `translate(${x} ${y})`, class: 'electrical-symbol', 'data-electric-id': point.id,
+      role: 'img', 'aria-label': `${point.label}: ${point.room}`, style: state.editMode ? 'cursor:move' : '',
+    }, svg);
+    const title = el('title', {}, group);
+    title.textContent = `${point.room} · ${point.detail} · Circuit ${point.circuit}`;
+    const circuitColor = electrical.circuitInfo.find((circuit) => circuit.id === point.circuit)?.color || '#0f172a';
+
+    if (point.type === 'meter') {
+      el('circle', { cx: 0, cy: 0, r: 11, fill: '#0f172a', stroke: '#ffffff', 'stroke-width': 1.5 }, group);
+      textEl(point.label, { x: 0, y: 3, 'font-size': 8, 'font-weight': 900, fill: '#ffffff', 'text-anchor': 'middle' }, group);
+    } else if (point.type === 'panel') {
+      el('rect', { x: -12, y: -15, width: 24, height: 30, rx: 3, fill: '#0f172a', stroke: '#ffffff', 'stroke-width': 1.6 }, group);
+      el('line', { x1: -7, y1: -6, x2: 7, y2: -6, stroke: '#f8fafc', 'stroke-width': 1 }, group);
+      el('line', { x1: -7, y1: 0, x2: 7, y2: 0, stroke: '#f8fafc', 'stroke-width': 1 }, group);
+      el('line', { x1: -7, y1: 6, x2: 7, y2: 6, stroke: '#f8fafc', 'stroke-width': 1 }, group);
+      textEl(point.label, { x: 0, y: 24, 'font-size': 6.3, 'font-weight': 900, fill: '#0f172a', 'text-anchor': 'middle' }, group);
+    } else if (point.type === 'earth') {
+      el('line', { x1: 0, y1: -9, x2: 0, y2: 2, stroke: '#15803d', 'stroke-width': 1.8 }, group);
+      el('line', { x1: -8, y1: 2, x2: 8, y2: 2, stroke: '#15803d', 'stroke-width': 1.8 }, group);
+      el('line', { x1: -5, y1: 6, x2: 5, y2: 6, stroke: '#15803d', 'stroke-width': 1.6 }, group);
+      el('line', { x1: -2, y1: 10, x2: 2, y2: 10, stroke: '#15803d', 'stroke-width': 1.4 }, group);
+    } else if (point.type === 'riser') {
+      el('circle', { cx: 0, cy: 0, r: 10, fill: '#ffffff', stroke: '#334155', 'stroke-width': 1.6 }, group);
+      el('path', { d: 'M 0 6 L 0 -5 M -4 -1 L 0 -5 L 4 -1', fill: 'none', stroke: '#334155', 'stroke-width': 1.6 }, group);
+      textEl(point.label, { x: 13, y: 3, 'font-size': 6, 'font-weight': 800, fill: '#334155' }, group);
+    } else if (point.type === 'switch') {
+      el('rect', { x: -9, y: -7, width: 18, height: 14, rx: 3, fill: '#fffbeb', stroke: circuitColor, 'stroke-width': 1.7 }, group);
+      textEl(point.label, { x: 0, y: 2.2, 'font-size': point.label.length > 1 ? 6.2 : 7, 'font-weight': 900, fill: '#0f172a', 'text-anchor': 'middle' }, group);
+    } else if (point.type === 'lightFan' || point.type === 'light' || point.type === 'exhaust') {
+      el('circle', { cx: 0, cy: 0, r: point.type === 'lightFan' ? 11 : 9, fill: '#ffffff', stroke: circuitColor, 'stroke-width': 1.8 }, group);
+      if (point.type === 'lightFan') {
+        el('line', { x1: -6, y1: 0, x2: 6, y2: 0, stroke: circuitColor, 'stroke-width': 1.1 }, group);
+        el('line', { x1: 0, y1: -6, x2: 0, y2: 6, stroke: circuitColor, 'stroke-width': 1.1 }, group);
+        textEl(point.label, { x: 0, y: 2, 'font-size': 5.8, 'font-weight': 900, fill: '#0f172a', 'text-anchor': 'middle' }, group);
+      } else if (point.type === 'exhaust') {
+        el('path', { d: 'M -4 -4 L 4 4 M 4 -4 L -4 4', stroke: circuitColor, 'stroke-width': 1.2 }, group);
+        textEl(point.label, { x: 0, y: 16, 'font-size': 6, 'font-weight': 800, fill: '#0f172a', 'text-anchor': 'middle' }, group);
+      } else {
+        el('line', { x1: -5, y1: 0, x2: 5, y2: 0, stroke: circuitColor, 'stroke-width': 1.1 }, group);
+        el('line', { x1: 0, y1: -5, x2: 0, y2: 5, stroke: circuitColor, 'stroke-width': 1.1 }, group);
+        textEl(point.label, { x: 0, y: 2, 'font-size': 6.5, 'font-weight': 900, fill: '#0f172a', 'text-anchor': 'middle' }, group);
+      }
+    } else if (point.type === 'data') {
+      el('rect', { x: -10, y: -8, width: 20, height: 16, rx: 2, fill: '#ecfeff', stroke: circuitColor, 'stroke-width': 1.7 }, group);
+      textEl(point.label, { x: 0, y: 2, 'font-size': 5.8, 'font-weight': 900, fill: '#0f172a', 'text-anchor': 'middle' }, group);
+    } else {
+      const isDedicated = point.type === 'dedicated';
+      el(isDedicated ? 'path' : 'circle', isDedicated
+        ? { d: 'M 0 -11 L 10 -5.5 L 10 5.5 L 0 11 L -10 5.5 L -10 -5.5 Z', fill: '#ffffff', stroke: circuitColor, 'stroke-width': 1.8 }
+        : { cx: 0, cy: 0, r: 9, fill: '#ffffff', stroke: circuitColor, 'stroke-width': 1.8 }, group);
+      textEl(point.label, { x: 0, y: 2, 'font-size': point.label.length > 3 ? 5.8 : 6.8, 'font-weight': 900, fill: '#0f172a', 'text-anchor': 'middle' }, group);
+    }
+  });
+
+  const floorLabel = upperMode ? 'FIRST-FLOOR' : 'GROUND-FLOOR';
+  textEl(`${currentPlanId.toUpperCase()} · ${floorLabel} ELECTRICAL PLAN`, { x: 0, y: -845, 'font-size': 11, 'font-weight': 900, fill: '#0f172a', 'text-anchor': 'middle' }, svg);
+  textEl(upperMode
+    ? 'Sub-DB at landing · protected riser from ground-floor main DB · three bedrooms with attached-bath electrical points'
+    : 'Supply meter → main isolator / RCCB-RCD → labeled MCB board → lighting, socket and dedicated-appliance circuits',
+  { x: 0, y: 184, 'font-size': 7.2, 'font-weight': 700, fill: '#475569', 'text-anchor': 'middle' }, svg);
+}
+
 function drawDimLine(parent, x1, y1, x2, y2, label, textOffset = -8, vertical = false) {
   const g = el('g', { class: 'dim-line' }, parent);
   el('line', { x1, y1, x2, y2, stroke: '#1e293b', 'stroke-width': 1.1 }, g);
@@ -356,6 +496,7 @@ function drawDimLine(parent, x1, y1, x2, y2, label, textOffset = -8, vertical = 
 
 function renderFloorPlanSVG() {
   if (state.drawingMode === 'structure') return renderStructuralPlanSVG();
+  if (state.drawingMode === 'electrical') return renderElectricalPlanSVG();
   if (state.drawingMode === 'upper' && currentPlanId === 'plan3') return renderPlan3UpperFloorSVG();
   const host = document.getElementById('floorplan-host');
   host.innerHTML = '';
@@ -1135,7 +1276,8 @@ function renderSitePlanSVG() {
 
 function renderTables() {
   const stats = computeAreaStats(currentPlanId);
-  const upperMode = state.drawingMode === 'upper' && currentPlanId === 'plan3';
+  const upperMode = currentPlanId === 'plan3'
+    && (state.drawingMode === 'upper' || (state.drawingMode === 'electrical' && state.electricalFloor === 'upper'));
   const upperLayout = upperMode ? getPlan3UpperFloorLayout(archDelta('stair').x, archDelta('stair').y) : null;
   const upperRooms = upperMode ? PLAN3_UPPER_FLOOR.rooms.map((room) => {
     const geometry = room.id === 'upper_landing' ? upperLayout.landing
@@ -1302,6 +1444,7 @@ function attach2DDragHandlers() {
 
   if (floorSvg) {
     let dragItem = null;
+    let dragElectricalPoint = null;
     let dragArchitecture = null;
     let dragOpeningId = null;
     let architecturePreview = null;
@@ -1311,6 +1454,17 @@ function attach2DDragHandlers() {
     let origHx = 0, origHy = 0;
 
     floorSvg.addEventListener('pointerdown', (e) => {
+      const electricalTarget = e.target.closest?.('[data-electric-id]');
+      if (electricalTarget && state.drawingMode === 'electrical') {
+        const id = electricalTarget.getAttribute('data-electric-id');
+        dragElectricalPoint = currentElectricalPoints.find((item) => item.id === id) || null;
+        if (!dragElectricalPoint) return;
+        origHx = dragElectricalPoint.hx;
+        origHy = dragElectricalPoint.hy;
+        startPt = svgClientToCoords(floorSvg, e.clientX, e.clientY);
+        floorSvg.setPointerCapture(e.pointerId);
+        return;
+      }
       const openingTarget = e.target.closest?.('[data-opening-id]');
       if (openingTarget) {
         dragOpeningId = openingTarget.getAttribute('data-opening-id');
@@ -1360,10 +1514,20 @@ function attach2DDragHandlers() {
     });
 
     floorSvg.addEventListener('pointermove', (e) => {
-      if ((!dragItem && !dragArchitecture && !dragOpeningId) || !startPt) return;
+      if ((!dragItem && !dragElectricalPoint && !dragArchitecture && !dragOpeningId) || !startPt) return;
       const cur = svgClientToCoords(floorSvg, e.clientX, e.clientY);
       const dxM = ((cur.x - startPt.x) / S) * sX;
       const dyM = -(cur.y - startPt.y) / S;
+      if (dragElectricalPoint) {
+        const length = state.electricalFloor === 'upper' && currentPlanId === 'plan3'
+          ? PLAN3_UPPER_FLOOR.lengthM
+          : (activePlan.houseLengthM || HOUSE.lengthM);
+        dragElectricalPoint.hx = Math.round(Math.max(-3.85, Math.min(3.85, origHx + dxM)) * 100) / 100;
+        dragElectricalPoint.hy = Math.round(Math.max(0.05, Math.min(length - 0.05, origHy + dyM)) * 100) / 100;
+        const group = floorSvg.querySelector(`[data-electric-id="${dragElectricalPoint.id}"]`);
+        group?.setAttribute('transform', `translate(${tx(dragElectricalPoint.hx)} ${ty(dragElectricalPoint.hy)})`);
+        return;
+      }
       if (dragArchitecture) {
         const pos = layoutState.architecture[dragArchitecture];
         const minX = dragArchitecture === 'stair' ? 2.35 : 2.90;
@@ -1398,6 +1562,16 @@ function attach2DDragHandlers() {
     });
 
     floorSvg.addEventListener('pointerup', (e) => {
+      if (dragElectricalPoint) {
+        layoutState.electricalPoints ||= {};
+        layoutState.electricalPoints[dragElectricalPoint.id] = { hx: dragElectricalPoint.hx, hy: dragElectricalPoint.hy };
+        saveLayoutState(layoutState, currentPlanId);
+        dragElectricalPoint = null;
+        startPt = null;
+        renderFloorPlanSVG();
+        attach2DDragHandlers();
+        return;
+      }
       if (dragOpeningId) {
         saveLayoutState(layoutState, currentPlanId);
         openingPreview?.remove();
@@ -1483,12 +1657,24 @@ function syncPlanChrome2D() {
   }
   const upperButton = document.getElementById('upper-floor-view-btn');
   if (upperButton) upperButton.classList.toggle('hidden', currentPlanId !== 'plan3');
+  const electricalFloorSwitch = document.getElementById('electrical-floor-switch');
+  if (electricalFloorSwitch) electricalFloorSwitch.classList.toggle('hidden', currentPlanId !== 'plan3' || state.drawingMode !== 'electrical');
+  document.querySelectorAll('[data-electrical-floor]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.electricalFloor === state.electricalFloor);
+  });
   document.querySelectorAll('[data-drawing-mode]').forEach((button) => {
     button.classList.toggle('active', button.dataset.drawingMode === state.drawingMode);
   });
   const heading = document.getElementById('floorplan-heading-2d');
   const drawingNote = document.getElementById('drawing-note-2d');
-  if (state.drawingMode === 'structure') {
+  if (state.drawingMode === 'electrical') {
+    const floorName = currentPlanId === 'plan3' && state.electricalFloor === 'upper' ? 'First-Floor' : 'Ground-Floor';
+    if (heading) heading.textContent = `${currentPlanId.toUpperCase()} · ${floorName} Electrical Only`;
+    if (drawingNote) {
+      drawingNote.classList.remove('warning');
+      drawingNote.innerHTML = '<strong>Legend:</strong> F/L light + fan · L light · S switch · 2W two-way switch · 6A general socket · 16A / AC / G16 / FR / WM / 20A dedicated outlets (geyser / fridge / washer / cooker) · EX exhaust · LAN data · M meter · DB distribution board. <span class="electrical-route-key">Dashed colored lines show schematic circuit routes.</span> Turn on Edit &amp; Move Items to reposition points; changes save per plan. Final loads and positions need a licensed electrician’s review against local code.';
+    }
+  } else if (state.drawingMode === 'structure') {
     if (heading) heading.textContent = `${currentPlanId.toUpperCase()} · Structure Only`;
     if (drawingNote) {
       drawingNote.classList.add('warning');
@@ -1511,7 +1697,9 @@ function syncPlanChrome2D() {
   }
   const notesEl = document.getElementById('plan-notes-2d');
   if (notesEl) {
-    notesEl.innerHTML = state.drawingMode === 'structure'
+    notesEl.innerHTML = state.drawingMode === 'electrical'
+      ? `<strong>Electrical Only (${currentPlanId.toUpperCase()}${currentPlanId === 'plan3' && state.electricalFloor === 'upper' ? ' · First Floor' : ' · Ground Floor'}):</strong> The drawing shows light / fan points, switches, general and dedicated sockets, data points where used, the incoming meter and earth point, and the main distribution board. Plan 3’s first-floor option shows a sub-board and a protected feeder riser. Dashed colored runs are schematic routes only. Final circuit separation, load schedule, cable sizes, earthing, wet-area RCD protection and device locations must be checked by a licensed electrician for the site and local code.`
+      : state.drawingMode === 'structure'
       ? `<strong>Structure-only view (${currentPlanId.toUpperCase()}):</strong> Column grid lines A–C and 1–${getStructuralGrid(currentPlanId, activePlan.houseLengthM || HOUSE.lengthM).yAxes.length} align with exterior walls and the central spine. The stair opening has a perimeter trim-beam outline. Plan 3 continues the frame through both floors; Plans 1 and 2 show their ground-floor frame. This concept view does not size members, reinforcement or foundations; final structural design needs verified site, soil and loading data.`
       : state.drawingMode === 'upper' && currentPlanId === 'plan3'
       ? `<strong>Plan 3 first floor:</strong> Three matching bedrooms sit in the west wing above the ground-floor kitchen. The remaining east side is an open hall from the compact spiral-stair landing to all three bedroom doors. Each bedroom has a private attached bathroom; Bath 1 and Bath 2 align over the ground-floor bathrooms and Bath 3 has a dedicated service riser. Room dimensions show clear internal sizes after the ${WALL_THICKNESS_IN}-inch (${(WALL_THICKNESS_M * 100).toFixed(1)} cm) walls; the Ø ${(PLAN3_SPIRAL_STAIR.radiusM * 2).toFixed(2)} m stair continues through a ${PLAN3_SPIRAL_STAIR.openingHalfM * 2} m opening.`
@@ -1548,7 +1736,10 @@ document.querySelectorAll('.plan-pill[data-plan]').forEach((btn) => {
     currentPlanId = setActivePlanId(nextPlanId);
     activePlan = getPlanSpec(currentPlanId);
     layoutState = loadLayoutState(currentPlanId);
-    if (currentPlanId !== 'plan3' && state.drawingMode === 'upper') state.drawingMode = 'ground';
+    if (currentPlanId !== 'plan3') {
+      if (state.drawingMode === 'upper') state.drawingMode = 'ground';
+      state.electricalFloor = 'ground';
+    }
     state.selectedFurnitureId = null;
     renderAll();
   });
@@ -1557,7 +1748,20 @@ document.querySelectorAll('.plan-pill[data-plan]').forEach((btn) => {
 document.querySelectorAll('[data-drawing-mode]').forEach((btn) => {
   btn.addEventListener('click', () => {
     if (btn.dataset.drawingMode === 'upper' && currentPlanId !== 'plan3') return;
+    const previousMode = state.drawingMode;
+    if (btn.dataset.drawingMode === 'upper') state.electricalFloor = 'upper';
+    else if (btn.dataset.drawingMode === 'ground') state.electricalFloor = 'ground';
+    else if (btn.dataset.drawingMode === 'electrical' && previousMode !== 'upper' && previousMode !== 'electrical') state.electricalFloor = 'ground';
     state.drawingMode = btn.dataset.drawingMode;
+    renderAll();
+  });
+});
+
+document.querySelectorAll('[data-electrical-floor]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (currentPlanId !== 'plan3') return;
+    state.electricalFloor = btn.dataset.electricalFloor === 'upper' ? 'upper' : 'ground';
+    state.drawingMode = 'electrical';
     renderAll();
   });
 });
@@ -1589,7 +1793,7 @@ const editToolbar2d = document.getElementById('edit-toolbar-2d');
 btnEdit2d.addEventListener('click', () => {
   state.editMode = !state.editMode;
   btnEdit2d.classList.toggle('edit-on', state.editMode);
-  btnEdit2d.textContent = state.editMode ? '✓ Editing ON (Drag Layout & Openings)' : 'Edit & Move Items';
+  btnEdit2d.textContent = state.editMode ? '✓ Editing ON (Drag Layout, Openings & Electrical Points)' : 'Edit & Move Items';
   editToolbar2d.classList.toggle('hidden', !state.editMode);
   if (!state.editMode) state.selectedFurnitureId = null;
   renderAll();

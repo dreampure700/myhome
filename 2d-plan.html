@@ -94,6 +94,12 @@
             <button class="btn-2d-sm active" data-drawing-mode="ground" type="button">Ground</button>
             <button class="btn-2d-sm hidden" data-drawing-mode="upper" type="button" id="upper-floor-view-btn">Plan 3 · First Floor</button>
             <button class="btn-2d-sm" data-drawing-mode="structure" type="button">Structure Only</button>
+            <button class="btn-2d-sm" data-drawing-mode="electrical" type="button" id="electrical-view-btn">Electrical Only</button>
+          </div>
+          <div class="electrical-floor-switch hidden" id="electrical-floor-switch" role="group" aria-label="Electrical floor">
+            <span>Electrical floor:</span>
+            <button class="btn-2d-sm active" data-electrical-floor="ground" type="button">Ground</button>
+            <button class="btn-2d-sm" data-electrical-floor="upper" type="button">Plan 3 · First Floor</button>
           </div>
         </div>
         <div class="svg-host" id="floorplan-host"></div>
