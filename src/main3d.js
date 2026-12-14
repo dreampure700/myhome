@@ -202,6 +202,7 @@ const state = {
   lighting: 'day', // 'day' | 'sunset' | 'night'
   selectedRoomId: null,
   editMode: false,
+  walkMode: false,
   snapGrid: true,
   selectedFurnitureId: null,
 };
@@ -2088,7 +2089,7 @@ function rebuildAll() {
   const upperVisible = plan3 && state.buildingView !== 'ground';
   houseGroup.visible = groundVisible && !state.showStructure;
   upperFloorGroup.visible = upperVisible && !state.showStructure;
-  roofGroup.visible = !state.showStructure && !(plan3 && state.buildingView === 'upper');
+  roofGroup.visible = !state.walkMode && !state.showStructure && !(plan3 && state.buildingView === 'upper');
   structureGroup.visible = state.showStructure;
   furnitureGroup.visible = groundVisible && !state.showStructure && state.showFurniture;
   // Update interior light positions when mirrored
@@ -2131,6 +2132,7 @@ function applyLighting(mode) {
 
 // Camera Presets (offset slightly right of the left control dock)
 function setCameraPreset(preset) {
+  if (state.walkMode) setWalkMode(false);
   if (preset === 'overview') {
     camera.position.set(17.5, 16.5, 22.5);
     controls.target.set(-2.2, 1.0, -0.5);
@@ -2166,6 +2168,11 @@ let dragOffsetHy = 0;
 let openingStartCoord = 0;
 let openingStartOffset = 0;
 let dragDidMove = false;
+let walkPointerActive = false;
+let walkYaw = 0;
+let walkPitch = 0;
+let walkSavedView = null;
+const walkKeys = new Set();
 
 const inspectorEl = document.getElementById('item-inspector');
 const iiTitle = document.getElementById('ii-title');
@@ -2174,6 +2181,156 @@ const iiFlipBtn = document.getElementById('ii-flip');
 const editPanelEl = document.getElementById('edit-panel');
 const btnEditMode = document.getElementById('btn-edit-mode');
 const hudHintEl = document.getElementById('hud-hint');
+const walkModeButton = document.getElementById('btn-walk-mode');
+
+function setWalkCameraDirection() {
+  const horizontal = Math.cos(walkPitch);
+  const direction = new THREE.Vector3(
+    Math.sin(walkYaw) * horizontal,
+    Math.sin(walkPitch),
+    -Math.cos(walkYaw) * horizontal,
+  );
+  camera.lookAt(camera.position.clone().add(direction));
+}
+
+function walkingFloorIsUpper() {
+  return currentPlanId === 'plan3' && state.buildingView === 'upper';
+}
+
+function beginWalkMode() {
+  if (state.editMode) setEditMode(false);
+  walkSavedView = {
+    position: camera.position.clone(),
+    target: controls.target.clone(),
+    buildingView: state.buildingView,
+  };
+  if (currentPlanId === 'plan3' && state.buildingView !== 'upper') {
+    state.buildingView = 'ground';
+    syncPlanChrome();
+  }
+
+  const upper = walkingFloorIsUpper();
+  const start = upper ? houseToWorld(0.92, 7.05) : houseToWorld(1.25, 0.65);
+  camera.position.set(start.x, HOUSE.plinthHeightM + (upper ? HOUSE.wallHeightM : 0) + 1.62, start.z);
+  walkYaw = 0;
+  walkPitch = 0;
+  state.walkMode = true;
+  controls.enabled = false;
+  renderer.domElement.style.cursor = 'crosshair';
+  if (walkModeButton) {
+    walkModeButton.classList.add('active');
+    walkModeButton.setAttribute('aria-pressed', 'true');
+    walkModeButton.textContent = '✓ Walk Mode ON · Esc to exit';
+  }
+  hudHintEl.textContent = 'Walk Mode: ↑ / ↓ move · ← / → turn · A / D sidestep · drag to look · Esc to exit';
+  labelsLayer.style.display = 'none';
+  rebuildAll();
+  setWalkCameraDirection();
+}
+
+function endWalkMode() {
+  if (!state.walkMode) return;
+  state.walkMode = false;
+  walkKeys.clear();
+  walkPointerActive = false;
+  controls.enabled = true;
+  renderer.domElement.style.cursor = state.editMode ? 'crosshair' : 'grab';
+  if (walkModeButton) {
+    walkModeButton.classList.remove('active');
+    walkModeButton.setAttribute('aria-pressed', 'false');
+    walkModeButton.textContent = 'Walk Inside the House';
+  }
+  if (walkSavedView) {
+    state.buildingView = walkSavedView.buildingView;
+    camera.position.copy(walkSavedView.position);
+    controls.target.copy(walkSavedView.target);
+    walkSavedView = null;
+  }
+  labelsLayer.style.display = '';
+  syncPlanChrome();
+  rebuildAll();
+  controls.update();
+  hudHintEl.textContent = 'Drag to orbit · Right-drag to pan · Scroll to zoom · Click any room floor for exact dimensions';
+}
+
+function setWalkMode(on) {
+  if (on) beginWalkMode();
+  else endWalkMode();
+}
+
+function walkPointBlocked(hx, hy) {
+  const radius = 0.19;
+  if (hx < -4.25 || hx > 4.25 || hy < -1.9 || hy > 24.7) return true;
+
+  const upper = walkingFloorIsUpper();
+  const walls = upper ? PLAN3_UPPER_FLOOR.walls : activePlan.walls;
+  const doors = (upper ? PLAN3_UPPER_FLOOR.doors : activePlan.doors).map((door) => upper ? door : movedDoor(door));
+  for (const sourceWall of walls) {
+    const wall = upper ? sourceWall : movedWall(sourceWall);
+    const overlaps = hx + radius > wall.x0 && hx - radius < wall.x1
+      && hy + radius > wall.y0 && hy - radius < wall.y1;
+    if (!overlaps) continue;
+    const doorway = doors.some((door) => {
+      if (door.wallId !== wall.id) return false;
+      return door.orientation === 'H'
+        ? hx >= door.x0 + radius && hx <= door.x1 - radius
+        : hy >= door.y0 + radius && hy <= door.y1 - radius;
+    });
+    if (!doorway) return true;
+  }
+
+  if (upper) {
+    const opening = getPlan3StairOpening(archDelta('stair').x, archDelta('stair').y);
+    if (hx + radius > opening.x0 && hx - radius < opening.x1
+      && hy + radius > opening.y0 && hy - radius < opening.y1) return true;
+  }
+  return false;
+}
+
+function walkTryFloorChange() {
+  if (currentPlanId !== 'plan3') return;
+  const here = worldToHouse(camera.position.x, camera.position.z);
+  const stair = activeSpiralStair();
+  if (Math.hypot(here.hx - stair.hx, here.hy - stair.hy) > 1.55) {
+    hudHintEl.textContent = 'Move closer to the spiral stair, then press E to change floors.';
+    return;
+  }
+  const goingUp = !walkingFloorIsUpper();
+  state.buildingView = goingUp ? 'upper' : 'ground';
+  const landing = houseToWorld(goingUp ? 0.92 : stair.hx, stair.hy);
+  camera.position.set(landing.x, HOUSE.plinthHeightM + (goingUp ? HOUSE.wallHeightM : 0) + 1.62, landing.z);
+  syncPlanChrome();
+  rebuildAll();
+  setWalkCameraDirection();
+  hudHintEl.textContent = `Walk Mode · ${goingUp ? 'First floor' : 'Ground floor'} · Press E near the stair to change floors · Esc to exit`;
+}
+
+function updateWalkMovement(deltaSeconds) {
+  if (!state.walkMode || walkKeys.size === 0) return;
+  const forward = (walkKeys.has('arrowup') || walkKeys.has('w') ? 1 : 0)
+    - (walkKeys.has('arrowdown') || walkKeys.has('s') ? 1 : 0);
+  const strafe = (walkKeys.has('d') ? 1 : 0) - (walkKeys.has('a') ? 1 : 0);
+  const turn = (walkKeys.has('arrowright') ? 1 : 0) - (walkKeys.has('arrowleft') ? 1 : 0);
+  walkYaw += turn * 1.85 * deltaSeconds;
+
+  const length = Math.hypot(forward, strafe);
+  if (length > 0) {
+    const step = Math.min(2.5 * deltaSeconds, 0.15);
+    const count = Math.max(1, Math.ceil(step / 0.06));
+    for (let i = 0; i < count; i++) {
+      const move = step / count / length;
+      const dx = (Math.sin(walkYaw) * forward + Math.cos(walkYaw) * strafe) * move;
+      const dz = (-Math.cos(walkYaw) * forward + Math.sin(walkYaw) * strafe) * move;
+      const current = worldToHouse(camera.position.x, camera.position.z);
+      const candidateX = worldToHouse(camera.position.x + dx, camera.position.z).hx;
+      const candidateY = worldToHouse(camera.position.x, camera.position.z + dz).hy;
+      if (!walkPointBlocked(candidateX, current.hy)) camera.position.x += dx;
+      const afterX = worldToHouse(camera.position.x, camera.position.z);
+      if (!walkPointBlocked(afterX.hx, candidateY)) camera.position.z += dz;
+    }
+  }
+  setWalkCameraDirection();
+}
 
 function snapVal(v) {
   return state.snapGrid ? Math.round(v * 10) / 10 : +v.toFixed(2);
@@ -2230,6 +2387,16 @@ function updatePointerNDC(e) {
 renderer.domElement.addEventListener('pointerdown', (e) => {
   pointerDownPos = { x: e.clientX, y: e.clientY };
   dragDidMove = false;
+
+  if (state.walkMode) {
+    if (e.button === 0) {
+      walkPointerActive = true;
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      renderer.domElement.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    }
+    return;
+  }
 
   if (!state.editMode || e.button !== 0) return;
 
@@ -2288,6 +2455,15 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 });
 
 renderer.domElement.addEventListener('pointermove', (e) => {
+  if (state.walkMode) {
+    if (walkPointerActive) {
+      walkYaw += (e.clientX - pointerDownPos.x) * 0.004;
+      walkPitch = THREE.MathUtils.clamp(walkPitch - (e.clientY - pointerDownPos.y) * 0.003, -1.10, 1.10);
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      setWalkCameraDirection();
+    }
+    return;
+  }
   if (!state.editMode || (!draggingItem && !draggingArchitecture && !draggingOpeningId)) return;
   updatePointerNDC(e);
   raycaster.setFromCamera(pointer, camera);
@@ -2323,6 +2499,10 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 });
 
 renderer.domElement.addEventListener('pointerup', (e) => {
+  if (state.walkMode) {
+    walkPointerActive = false;
+    return;
+  }
   if (draggingOpeningId) {
     if (!dragDidMove && undoStack.length > 0) undoStack.pop();
     else saveLayoutState(layoutState, currentPlanId);
@@ -2379,6 +2559,10 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     state.selectedRoomId = null;
     roomCard.classList.add('hidden');
   }
+});
+
+renderer.domElement.addEventListener('pointercancel', () => {
+  walkPointerActive = false;
 });
 
 function showRoomDetails(roomId) {
@@ -2577,6 +2761,23 @@ document.getElementById('ii-del').addEventListener('click', () => {
 
 // Keyboard shortcuts in Edit Mode
 window.addEventListener('keydown', (e) => {
+  if (state.walkMode) {
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+    const key = e.key.toLowerCase();
+    if (key === 'escape') {
+      e.preventDefault();
+      endWalkMode();
+      return;
+    }
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(key)) {
+      e.preventDefault();
+      walkKeys.add(key);
+    } else if (key === 'e' && !e.repeat) {
+      e.preventDefault();
+      walkTryFloorChange();
+    }
+    return;
+  }
   if (!state.editMode || !state.selectedFurnitureId) return;
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
   if (e.key === 'r' || e.key === 'R') {
@@ -2603,6 +2804,9 @@ window.addEventListener('keydown', (e) => {
     saveLayoutState(layoutState, currentPlanId);
   }
 });
+
+window.addEventListener('keyup', (e) => walkKeys.delete(e.key.toLowerCase()));
+window.addEventListener('blur', () => walkKeys.clear());
 
 // Wire UI Controls
 const hudControlsEl = document.querySelector('.hud-controls');
@@ -2651,6 +2855,8 @@ document.querySelectorAll('[data-cam]').forEach((btn) => {
   });
 });
 
+if (walkModeButton) walkModeButton.addEventListener('click', () => setWalkMode(!state.walkMode));
+
 document.querySelectorAll('[data-roof]').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('[data-roof]').forEach((b) => b.classList.remove('active'));
@@ -2663,6 +2869,7 @@ document.querySelectorAll('[data-roof]').forEach((btn) => {
 document.querySelectorAll('[data-building-view]').forEach((btn) => {
   btn.addEventListener('click', () => {
     if (currentPlanId !== 'plan3') return;
+    if (state.walkMode) endWalkMode();
     state.buildingView = btn.dataset.buildingView;
     document.querySelectorAll('[data-building-view]').forEach((b) => b.classList.toggle('active', b === btn));
     rebuildAll();
@@ -2741,6 +2948,7 @@ function syncPlanChrome() {
 
 function switchPlan(nextPlanId) {
   if (!nextPlanId || nextPlanId === currentPlanId) return;
+  if (state.walkMode) endWalkMode();
   currentPlanId = setActivePlanId(nextPlanId);
   activePlan = getPlanSpec(currentPlanId);
   layoutState = loadLayoutState(currentPlanId);
@@ -2800,12 +3008,15 @@ window.addEventListener('resize', () => {
 });
 
 // Animation Loop
+const walkClock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
-  controls.update();
+  const deltaSeconds = Math.min(walkClock.getDelta(), 0.05);
+  if (state.walkMode) updateWalkMovement(deltaSeconds);
+  else controls.update();
   updateLabelsPosition();
   if (compassEl) {
-    const az = controls.getAzimuthalAngle();
+    const az = state.walkMode ? walkYaw : controls.getAzimuthalAngle();
     compassEl.style.transform = `rotate(${(-az * 180) / Math.PI}deg)`;
   }
   renderer.render(scene, camera);
