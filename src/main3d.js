@@ -570,9 +570,7 @@ function buildPlan3UpperFloor() {
     [op.x0 - 0.04, op.x0 + 0.035, openingExitY1, op.y1],
   ].forEach(([x0, x1, y0, y1]) => addHouseBox(upperFloorGroup, x0, x1, y0, y1, guardBase, guardTop, MATS.frame, false, false));
 
-  // Continue the Plan 3 spiral above the first-floor hall to the terrace.
-  const spiral = activeSpiralStair();
-  addSpiralStairFlight(upperFloorGroup, spiral.hx, spiral.hy, baseY + 0.02, wallH - 0.02, spiral);
+  // Plan 3's stair ends at this first-floor landing; there is no second flight to the roof.
 }
 
 function buildStructuralFrame() {
@@ -591,13 +589,14 @@ function buildStructuralFrame() {
     addHouseBox(structureGroup, xAxis.x - colSize / 2, xAxis.x + colSize / 2, yAxis.y - colSize / 2, yAxis.y + colSize / 2, lower, top, colMat, false, false);
   }));
   elevations.forEach((elevation) => {
+    const openingAtElevation = currentPlanId === 'plan3' && elevation > mid ? null : grid.stairOpening;
     const beamBot = elevation - 0.12, beamTop = elevation + 0.06;
     grid.yAxes.forEach((yAxis) => {
       for (let i = 0; i < grid.xAxes.length - 1; i++) {
         const x0 = grid.xAxes[i].x, x1 = grid.xAxes[i + 1].x;
-        if (yAxis.y > grid.stairOpening.y0 && yAxis.y < grid.stairOpening.y1 && x0 < grid.stairOpening.x1 && x1 > grid.stairOpening.x0) {
-          if (grid.stairOpening.x0 > x0) addHouseBox(structureGroup, x0, Math.min(x1, grid.stairOpening.x0), yAxis.y - 0.09, yAxis.y + 0.09, beamBot, beamTop, beamMat, false, false);
-          if (grid.stairOpening.x1 < x1) addHouseBox(structureGroup, Math.max(x0, grid.stairOpening.x1), x1, yAxis.y - 0.09, yAxis.y + 0.09, beamBot, beamTop, beamMat, false, false);
+        if (openingAtElevation && yAxis.y > openingAtElevation.y0 && yAxis.y < openingAtElevation.y1 && x0 < openingAtElevation.x1 && x1 > openingAtElevation.x0) {
+          if (openingAtElevation.x0 > x0) addHouseBox(structureGroup, x0, Math.min(x1, openingAtElevation.x0), yAxis.y - 0.09, yAxis.y + 0.09, beamBot, beamTop, beamMat, false, false);
+          if (openingAtElevation.x1 < x1) addHouseBox(structureGroup, Math.max(x0, openingAtElevation.x1), x1, yAxis.y - 0.09, yAxis.y + 0.09, beamBot, beamTop, beamMat, false, false);
         } else {
           addHouseBox(structureGroup, x0, x1, yAxis.y - 0.09, yAxis.y + 0.09, beamBot, beamTop, beamMat, false, false);
         }
@@ -608,13 +607,15 @@ function buildStructuralFrame() {
         addHouseBox(structureGroup, xAxis.x - 0.09, xAxis.x + 0.09, grid.yAxes[i].y, grid.yAxes[i + 1].y, beamBot, beamTop, beamMat, false, false);
       }
     });
-    const op = grid.stairOpening;
-    [
-      [op.x0 - 0.09, op.x1 + 0.09, op.y0 - 0.09, op.y0 + 0.09],
-      [op.x0 - 0.09, op.x1 + 0.09, op.y1 - 0.09, op.y1 + 0.09],
-      [op.x0 - 0.09, op.x0 + 0.09, op.y0, op.y1],
-      [op.x1 - 0.09, op.x1 + 0.09, op.y0, op.y1],
-    ].forEach(([x0, x1, y0, y1]) => addHouseBox(structureGroup, x0, x1, y0, y1, beamBot, beamTop, new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.6 }), false, false));
+    if (openingAtElevation) {
+      const op = openingAtElevation;
+      [
+        [op.x0 - 0.09, op.x1 + 0.09, op.y0 - 0.09, op.y0 + 0.09],
+        [op.x0 - 0.09, op.x1 + 0.09, op.y1 - 0.09, op.y1 + 0.09],
+        [op.x0 - 0.09, op.x0 + 0.09, op.y0, op.y1],
+        [op.x1 - 0.09, op.x1 + 0.09, op.y0, op.y1],
+      ].forEach(([x0, x1, y0, y1]) => addHouseBox(structureGroup, x0, x1, y0, y1, beamBot, beamTop, new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.6 }), false, false));
+    }
   });
 }
 
@@ -1121,7 +1122,7 @@ function buildHouse() {
   buildPlan3UpperFloor();
 }
 
-// Build Open Top Terrace Roof Slab (NO pitched roof) with Stairwell Cutout Opening + Parapet + Safety Railing
+// Build the terrace roof; Plan 3 has a stair opening only in the first-floor slab, not in its roof.
 function buildRoof() {
   roofGroup.clear();
   if (state.roofMode === 'off') return;
@@ -1150,16 +1151,19 @@ function buildRoof() {
   const houseLen = activePlan.houseLengthM || HOUSE.lengthM;
   const stairDelta = archDelta('stair');
   const spiral = activeSpiralStair();
-  const op = currentPlanId === 'plan3'
-    ? getPlan3StairOpening(stairDelta.x, stairDelta.y)
-    : { x0: spiral.hx - spiral.openingHalfM, x1: spiral.hx + spiral.openingHalfM, y0: spiral.hy - spiral.openingHalfM, y1: spiral.hy + spiral.openingHalfM };
-  // 4 non-overlapping slab regions around the Stairwell Cutout Opening (x0..x1, y0..y1)
-  const slabPieces = [
-    [-3.65, 3.65, 0.00, op.y0],       // South terrace section
-    [-3.65, 3.65, op.y1, houseLen],   // North terrace section
-    [-3.65, op.x0, op.y0, op.y1],     // West section beside stairwell
-    [op.x1, 3.65, op.y0, op.y1],      // East exterior rim beside stairwell
-  ];
+  const plan3RoofHasStairOpening = currentPlanId !== 'plan3' || state.buildingView === 'ground';
+  const op = plan3RoofHasStairOpening
+    ? currentPlanId === 'plan3'
+      ? getPlan3StairOpening(stairDelta.x, stairDelta.y)
+      : { x0: spiral.hx - spiral.openingHalfM, x1: spiral.hx + spiral.openingHalfM, y0: spiral.hy - spiral.openingHalfM, y1: spiral.hy + spiral.openingHalfM }
+    : null;
+  // Plan 3's two-storey view has a continuous roof slab; the ground-only cutaway keeps the first-floor stair opening visible.
+  const slabPieces = op ? [
+    [-3.65, 3.65, 0.00, op.y0],
+    [-3.65, 3.65, op.y1, houseLen],
+    [-3.65, op.x0, op.y0, op.y1],
+    [op.x1, 3.65, op.y0, op.y1],
+  ] : [[-3.65, 3.65, 0.00, houseLen]];
 
   slabPieces.forEach(([x0, x1, y0, y1]) => {
     if (x1 - x0 < 0.01 || y1 - y0 < 0.01) return;
@@ -1199,7 +1203,7 @@ function buildRoof() {
 
   // Safety glass and steel guard the reduced spiral opening; leave the west step-out aligned with the stair entry.
   const rTop = pBot + 0.92;
-  if (currentPlanId === 'plan1' || currentPlanId === 'plan2' || currentPlanId === 'plan3') {
+  if (op && (currentPlanId === 'plan1' || currentPlanId === 'plan2' || currentPlanId === 'plan3')) {
     const exitY0 = spiral.hy - 0.48, exitY1 = spiral.hy + 0.48;
     [
       [op.x0, op.x1, op.y1 - 0.02, op.y1 + 0.04],
@@ -1214,7 +1218,7 @@ function buildRoof() {
     [[op.x0, op.y0], [op.x1, op.y0], [op.x0, op.y1], [op.x1, op.y1], [op.x0, exitY0], [op.x0, exitY1]].forEach(([px, py]) => {
       addHouseBox(roofGroup, px - 0.04, px + 0.04, py - 0.04, py + 0.04, pBot, rTop + 0.02, MATS.frame);
     });
-  } else {
+  } else if (op) {
   const exitX0 = 2.35 + stairDelta.x;
   // North edge of opening (op.x0..op.x1 at op.y1)
   addHouseBox(roofGroup, op.x0, op.x1, op.y1 - 0.02, op.y1 + 0.04, pBot + 0.06, rTop - 0.06, MATS.glass, false, false);

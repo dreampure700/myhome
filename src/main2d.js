@@ -269,7 +269,7 @@ function renderPlan3UpperFloorSVG() {
   }
   el('circle', { cx: stairCx, cy: stairCy, r: stairInnerR * S, fill: '#8b5e3c', stroke: '#475569', 'stroke-width': 1 }, svg);
   textEl(`Ø ${(spiral.radiusM * 2).toFixed(2)} m SPIRAL`, { x: stairCx, y: stairCy + 4, 'font-size': 7.2, 'font-weight': 800, fill: '#ffffff', 'text-anchor': 'middle' }, svg);
-  textEl('2.10 × 2.10 m OPENING', { x: opening.x + opening.w / 2, y: opening.y + opening.h + 12, 'font-size': 7, 'font-weight': 800, fill: '#c2410c', 'text-anchor': 'middle' }, svg);
+  textEl(currentPlanId === 'plan3' ? 'FIRST-FLOOR STAIR OPENING' : 'TERRACE STAIR OPENING', { x: opening.x + opening.w / 2, y: opening.y + opening.h + 12, 'font-size': 7, 'font-weight': 800, fill: '#c2410c', 'text-anchor': 'middle' }, svg);
   const stack = rectFromHouse(plan.wetStack.x0, plan.wetStack.x1, plan.wetStack.y0, plan.wetStack.y1);
   el('rect', { x: stack.x, y: stack.y, width: stack.w, height: stack.h, fill: '#fef3c7', stroke: '#b45309', 'stroke-width': 1 }, svg);
   textEl('SVP', { x: stack.x + stack.w / 2, y: stack.y + stack.h / 2 + 2, 'font-size': 6, 'font-weight': 800, fill: '#92400e', 'text-anchor': 'middle' }, svg);
@@ -279,7 +279,7 @@ function renderPlan3UpperFloorSVG() {
   drawDimLine(svg, tx(-3.65), ty(0), tx(3.65), ty(0), fmtLen(7.30), 14, false);
   drawDimLine(svg, tx(-3.85), ty(0), tx(-3.85), ty(12.60), fmtLen(12.60), -13, true);
   textEl('PLAN 3 · FIRST FLOOR • 3 ENSUITE BEDROOMS OVER KITCHEN WING + OPEN HALL', { x: 0, y: -845, 'font-size': 11, 'font-weight': 800, fill: '#0f172a', 'text-anchor': 'middle' }, svg);
-  textEl('All bedrooms align over the west kitchen wing; the open east hall connects stair landing to each bedroom door.', { x: 0, y: 186, 'font-size': 7.6, 'font-weight': 700, fill: '#475569', 'text-anchor': 'middle' }, svg);
+  textEl('All bedrooms align over the west kitchen wing; the stair ends at this first-floor landing, with no upper stair flight.', { x: 0, y: 186, 'font-size': 7.6, 'font-weight': 700, fill: '#475569', 'text-anchor': 'middle' }, svg);
 }
 
 function renderStructuralPlanSVG() {
@@ -312,12 +312,12 @@ function renderStructuralPlanSVG() {
   }));
   const r = rectFromHouse(op.x0, op.x1, op.y0, op.y1);
   el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: '#fff7ed', stroke: '#ea580c', 'stroke-width': 2.3, 'stroke-dasharray': '7,3' }, svg);
-  textEl('STAIR OPENING • TRIM BEAMS', { x: r.x + r.w / 2, y: r.y + r.h / 2, 'font-size': 7.5, 'font-weight': 800, fill: '#c2410c', 'text-anchor': 'middle' }, svg);
+  textEl(currentPlanId === 'plan3' ? 'FIRST-FLOOR OPENING • TRIM BEAMS' : 'STAIR OPENING • TRIM BEAMS', { x: r.x + r.w / 2, y: r.y + r.h / 2, 'font-size': 7.5, 'font-weight': 800, fill: '#c2410c', 'text-anchor': 'middle' }, svg);
   textEl('STRUCTURAL GRID • COLUMN NODES + CONTINUOUS BEAM LINES', { x: 0, y: -845, 'font-size': 10, 'font-weight': 800, fill: '#0f172a', 'text-anchor': 'middle' }, svg);
   drawDimLine(svg, tx(-3.65), ty(-0.25), tx(3.65), ty(-0.25), fmtLen(7.30), 14, false);
   drawDimLine(svg, tx(-3.92), ty(0), tx(-3.92), ty(length), fmtLen(length), -13, true);
   const legend = currentPlanId === 'plan3'
-    ? 'Plan 3 grid continues through ground and first floor; add trim beams around the stairwell opening.'
+    ? 'Plan 3 stair rises from ground to first floor only; the first-floor opening has trim beams and the roof above stays solid.'
     : 'Plan 1/2 grid indicates the ground-floor frame and terrace-level beam lines.';
   textEl(legend, { x: 0, y: 164, 'font-size': 7.4, 'font-weight': 700, fill: '#334155', 'text-anchor': 'middle' }, svg);
   textEl('PRELIMINARY GRID ONLY • Sections, reinforcement, footing sizes and soil capacity require a licensed structural engineer.', { x: 0, y: 183, 'font-size': 7.1, 'font-weight': 700, fill: '#9a3412', 'text-anchor': 'middle' }, svg);
@@ -392,7 +392,7 @@ function renderElectricalPlanSVG() {
     const opening = getPlan3StairOpening(archDelta('stair').x, archDelta('stair').y);
     const openingRect = rectFromHouse(opening.x0, opening.x1, opening.y0, opening.y1);
     el('rect', { x: openingRect.x, y: openingRect.y, width: openingRect.w, height: openingRect.h, fill: '#fff7ed', 'fill-opacity': 0.25, stroke: '#ea580c', 'stroke-width': 1.4, 'stroke-dasharray': '5,3' }, svg);
-    textEl('STAIR OPENING', { x: openingRect.x + openingRect.w / 2, y: openingRect.y + openingRect.h / 2, 'font-size': 6.0, 'font-weight': 800, fill: '#c2410c', 'text-anchor': 'middle' }, svg);
+    textEl('OPEN TO GROUND FLOOR', { x: openingRect.x + openingRect.w / 2, y: openingRect.y + openingRect.h / 2, 'font-size': 6.0, 'font-weight': 800, fill: '#c2410c', 'text-anchor': 'middle' }, svg);
   }
 
   electrical.points.forEach((point) => {
@@ -541,7 +541,7 @@ function renderFloorPlanSVG() {
     el('rect', { x: rr.x, y: rr.y, width: rr.w, height: rr.h, fill: r.color, opacity: 0.65 }, svg);
   });
 
-  // ==================== STRUCTURAL STAIRCASE (BETWEEN LIVING & DINING) + TERRACE OPENING ====================
+  // ==================== SPIRAL STAIR + FLOOR OPENING ====================
   const stairG = el('g', { opacity: 0.82, stroke: '#475569', 'stroke-width': 1.1, fill: '#ffffff' }, svg);
   const stairD = archDelta('stair');
   const stair = activeSpiralStair();
@@ -578,7 +578,7 @@ function renderFloorPlanSVG() {
   el('rect', { x: walkRoute.x, y: walkRoute.y, width: walkRoute.w, height: walkRoute.h, fill: '#bfdbfe', opacity: 0.22, stroke: '#2563eb', 'stroke-width': 1, 'stroke-dasharray': '5,3' }, svg);
   const walkCX = walkRoute.x + walkRoute.w / 2, walkCY = walkRoute.y + walkRoute.h / 2;
   textEl('0.95 m CLEAR WALKWAY', { x: walkCX, y: walkCY, transform: `rotate(-90 ${walkCX} ${walkCY})`, 'font-size': 8, 'font-weight': 800, fill: '#1d4ed8', 'text-anchor': 'middle' }, svg);
-  // Dashed Terrace Stairwell Cutout outline
+  // Dashed slab opening: Plan 3 arrives here at first floor; Plans 1/2 continue to the terrace.
   const opening = currentPlanId === 'plan3'
     ? getPlan3StairOpening(stairD.x, stairD.y)
     : { x0: spiralCx - stair.openingHalfM, x1: spiralCx + stair.openingHalfM, y0: spiralCy - stair.openingHalfM, y1: spiralCy + stair.openingHalfM };
@@ -1346,7 +1346,7 @@ function renderTables() {
   document.getElementById('room-tfoot').innerHTML = upperMode ? `
     <tr><td><strong>First-Floor Rooms / Hall</strong></td><td colspan="2">3 equal ensuites over kitchen wing + open stair hall</td><td class="num">${carpetSqM.toFixed(2)}</td><td class="num">${carpetSqFt.toFixed(1)}</td><td class="num">100%</td></tr>
     <tr><td>Gross upper footprint</td><td>${HOUSE.widthM.toFixed(2)} m × ${PLAN3_UPPER_FLOOR.lengthM.toFixed(2)} m</td><td>${fmtFeetInches(HOUSE.widthM)} × ${fmtFeetInches(PLAN3_UPPER_FLOOR.lengthM)}</td><td class="num">${upperGrossSqM.toFixed(2)}</td><td class="num">${(upperGrossSqM * 10.76391).toFixed(1)}</td><td class="num">—</td></tr>
-    <tr><td>Spiral stair opening (no slab)</td><td>${(PLAN3_UPPER_FLOOR.stairOpening.x1 - PLAN3_UPPER_FLOOR.stairOpening.x0).toFixed(2)} m × ${(PLAN3_UPPER_FLOOR.stairOpening.y1 - PLAN3_UPPER_FLOOR.stairOpening.y0).toFixed(2)} m</td><td colspan="1">Through both floors; stair Ø ${(PLAN3_SPIRAL_STAIR.radiusM * 2).toFixed(2)} m</td><td class="num">−${upperOpeningSqM.toFixed(2)}</td><td class="num">−${(upperOpeningSqM * 10.76391).toFixed(1)}</td><td class="num">—</td></tr>
+    <tr><td>First-floor slab opening for stair</td><td>${(PLAN3_UPPER_FLOOR.stairOpening.x1 - PLAN3_UPPER_FLOOR.stairOpening.x0).toFixed(2)} m × ${(PLAN3_UPPER_FLOOR.stairOpening.y1 - PLAN3_UPPER_FLOOR.stairOpening.y0).toFixed(2)} m</td><td colspan="1">Ground to first floor only; roof slab stays solid · stair Ø ${(PLAN3_SPIRAL_STAIR.radiusM * 2).toFixed(2)} m</td><td class="num">−${upperOpeningSqM.toFixed(2)}</td><td class="num">−${(upperOpeningSqM * 10.76391).toFixed(1)}</td><td class="num">—</td></tr>
     <tr><td>${WALL_THICKNESS_IN}″ wall footprint area (door openings excluded)</td><td>${WALL_THICKNESS_M.toFixed(3)} m thickness</td><td>${WALL_THICKNESS_IN} in thickness</td><td class="num">${upperWallSqM.toFixed(2)}</td><td class="num">${(upperWallSqM * 10.76391).toFixed(1)}</td><td class="num">—</td></tr>
     <tr><td><strong>First-Floor Net Slab Area</strong></td><td colspan="2">Excludes stairwell opening</td><td class="num"><strong>${upperNetSlabSqM.toFixed(2)}</strong></td><td class="num"><strong>${(upperNetSlabSqM * 10.76391).toFixed(1)}</strong></td><td class="num">—</td></tr>
     <tr><td><strong>Net Usable First-Floor Area</strong></td><td colspan="2">Slab area − ${WALL_THICKNESS_IN}″ wall footprint</td><td class="num"><strong>${upperNetUsableSqM.toFixed(2)}</strong></td><td class="num"><strong>${upperNetUsableSqFt.toFixed(1)}</strong></td><td class="num">—</td></tr>
@@ -1679,7 +1679,7 @@ function syncPlanChrome2D() {
     if (drawingNote) {
       drawingNote.classList.add('warning');
       drawingNote.textContent = currentPlanId === 'plan3'
-        ? 'Plan 3 structure-only grid: columns and beams continue through both floors around the stair opening.'
+        ? 'Plan 3 structural grid: the ground-to-first-floor stair opening is trimmed at the first-floor slab; the roof above is continuous.'
         : `${currentPlanId === 'plan1' ? 'Plan 1' : 'Plan 2'} structure-only grid: ground-floor columns and beams with the spiral stair opening marked.`;
     }
   } else if (state.drawingMode === 'upper' && currentPlanId === 'plan3') {
@@ -1700,13 +1700,13 @@ function syncPlanChrome2D() {
     notesEl.innerHTML = state.drawingMode === 'electrical'
       ? `<strong>Electrical Only (${currentPlanId.toUpperCase()}${currentPlanId === 'plan3' && state.electricalFloor === 'upper' ? ' · First Floor' : ' · Ground Floor'}):</strong> The drawing shows light / fan points, switches, general and dedicated sockets, data points where used, the incoming meter and earth point, and the main distribution board. Plan 3’s first-floor option shows a sub-board and a protected feeder riser. Dashed colored runs are schematic routes only. Final circuit separation, load schedule, cable sizes, earthing, wet-area RCD protection and device locations must be checked by a licensed electrician for the site and local code.`
       : state.drawingMode === 'structure'
-      ? `<strong>Structure-only view (${currentPlanId.toUpperCase()}):</strong> Column grid lines A–C and 1–${getStructuralGrid(currentPlanId, activePlan.houseLengthM || HOUSE.lengthM).yAxes.length} align with exterior walls and the central spine. The stair opening has a perimeter trim-beam outline. Plan 3 continues the frame through both floors; Plans 1 and 2 show their ground-floor frame. This concept view does not size members, reinforcement or foundations; final structural design needs verified site, soil and loading data.`
+      ? `<strong>Structure-only view (${currentPlanId.toUpperCase()}):</strong> Column grid lines A–C and 1–${getStructuralGrid(currentPlanId, activePlan.houseLengthM || HOUSE.lengthM).yAxes.length} align with exterior walls and the central spine. The stair opening has a perimeter trim-beam outline at the first-floor slab only; Plan 3's roof-level frame is continuous above it. Plans 1 and 2 show their ground-floor frame. This concept view does not size members, reinforcement or foundations; final structural design needs verified site, soil and loading data.`
       : state.drawingMode === 'upper' && currentPlanId === 'plan3'
-      ? `<strong>Plan 3 first floor:</strong> Three matching bedrooms sit in the west wing above the ground-floor kitchen. The remaining east side is an open hall from the compact spiral-stair landing to all three bedroom doors. Each bedroom has a private attached bathroom; Bath 1 and Bath 2 align over the ground-floor bathrooms and Bath 3 has a dedicated service riser. Room dimensions show clear internal sizes after the ${WALL_THICKNESS_IN}-inch (${(WALL_THICKNESS_M * 100).toFixed(1)} cm) walls; the Ø ${(PLAN3_SPIRAL_STAIR.radiusM * 2).toFixed(2)} m stair continues through a ${PLAN3_SPIRAL_STAIR.openingHalfM * 2} m opening.`
+      ? `<strong>Plan 3 first floor:</strong> Three matching bedrooms sit in the west wing above the ground-floor kitchen. The remaining east side is an open hall from the compact spiral-stair landing to all three bedroom doors. The stair ends at this first-floor landing; its opening is only through this floor slab, and no stair continues to the roof. Each bedroom has a private attached bathroom; Bath 1 and Bath 2 align over the ground-floor bathrooms and Bath 3 has a dedicated service riser. Room dimensions show clear internal sizes after the ${WALL_THICKNESS_IN}-inch (${(WALL_THICKNESS_M * 100).toFixed(1)} cm) walls.`
       : currentPlanId === 'plan3'
       ? `<strong>Architectural Notes (Plan 3):</strong>
       (1) This <strong>compact 2-bedroom rectangular plan (7.30 × 12.60 m)</strong> duplicates Plan 1 without Bedroom 3, Bath 3, or the Laundry room, expanding the Dining Room north to align flush with the West Kitchen for a clean rectangular footprint. Roughly <strong>58% of the 5.735-cent site</strong> stays open.
-      (2) Plan 3 adds a full upper floor with <strong>three equal bedrooms above the west kitchen wing and an open east hall</strong>; a compact <strong>Ø ${(PLAN3_SPIRAL_STAIR.radiusM * 2).toFixed(2)} m spiral stair</strong> sits beside the guest WC and opens into the hall. Its <strong>${(PLAN3_SPIRAL_STAIR.openingHalfM * 2).toFixed(2)} × ${(PLAN3_SPIRAL_STAIR.openingHalfM * 2).toFixed(2)} m opening</strong> continues through the slab to the terrace, leaving a route to all bedroom doors. Use the Structure Only option to inspect the preliminary column, beam and stair-trim grid.
+       (2) Plan 3 adds a full upper floor with <strong>three equal bedrooms above the west kitchen wing and an open east hall</strong>; a compact <strong>Ø ${(PLAN3_SPIRAL_STAIR.radiusM * 2).toFixed(2)} m spiral stair</strong> sits beside the guest WC and ends at the first-floor hall. Its <strong>${(PLAN3_SPIRAL_STAIR.openingHalfM * 2).toFixed(2)} × ${(PLAN3_SPIRAL_STAIR.openingHalfM * 2).toFixed(2)} m opening</strong> passes through the first-floor slab only; the roof slab above is continuous and has no stair access. Use the Structure Only option to inspect the preliminary column, beam and stair-trim grid.
       (3) North-wing layout: Expanded Dining opens west via <strong>D_KITCH</strong> into the West Kitchen, which gains direct north rear-yard access via <strong>D6</strong> and north window <strong>W8</strong>, while Dining gains north window <strong>W4</strong> alongside east window <strong>W2</strong>. Clear room dimensions are listed after wall thickness is deducted.`
       : currentPlanId === 'plan2'
       ? `<strong>Architectural Notes (Plan 2):</strong>

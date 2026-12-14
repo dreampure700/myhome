@@ -727,9 +727,9 @@ const PLAN3_REMOVED_ROOMS = new Set(['kids_room', 'bath_3', 'laundry_storage']);
 
 const ROOMS_PLAN3_OVERRIDES = {
   staircase: {
-    name: 'Stair Hall (To First Floor / Terrace)',
+    name: 'Stair Hall (To First Floor)',
     shortName: 'Stairs / Landing',
-    notes: 'Compact 1.80 m diameter spiral stair sits directly beside the living-room guest WC. Its 2.10 m square opening aligns through the first floor to the terrace, leaving the west hall route clear.',
+    notes: 'Compact 1.80 m diameter spiral stair beside the living-room guest WC rises only to the first-floor hall. The 2.10 m square opening is through the first-floor slab only; the roof slab remains solid.',
   },
   dining: {
     x0: 0.30,

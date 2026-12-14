@@ -3,8 +3,8 @@ import {
   alignRoomsToWalls, wallFootprintArea, doorOpeningExclusions,
 } from './wallGeometry.js';
 
-// Plan 3 uses a compact spiral beside the common bathroom. The same clear
-// opening continues through the first-floor slab to keep the stair aligned.
+// Plan 3 uses a compact spiral beside the common bathroom. Its opening is
+// only through the first-floor slab; the terrace roof above stays solid.
 export const PLAN3_SPIRAL_STAIR = {
   hx: 2.25,
   hy: 7.05,
@@ -18,7 +18,7 @@ export function getPlan3StairOpening(dx = 0, dy = 0) {
   const half = PLAN3_SPIRAL_STAIR.openingHalfM;
   const cx = PLAN3_SPIRAL_STAIR.hx + dx;
   const cy = PLAN3_SPIRAL_STAIR.hy + dy;
-  return { x0: cx - half, x1: cx + half, y0: cy - half, y1: cy + half, label: 'Spiral stair opening · trim beams' };
+  return { x0: cx - half, x1: cx + half, y0: cy - half, y1: cy + half, label: 'First-floor stair opening · trim beams' };
 }
 
 export function getPlan3UpperFloorLayout(dx = 0, dy = 0) {
