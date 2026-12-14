@@ -463,7 +463,7 @@ function renderElectricalPlanSVG() {
 const PLAN3_DRAINAGE = {
   septicTank: { x0: -2.55, x1: -0.15, y0: 13.70, y1: 14.95 },
   greywaterUnit: { x0: 0.55, x1: 1.85, y0: 13.15, y1: 14.45 },
-  dispersalReserve: { x0: -0.10, x1: 2.45, y0: 15.25, y1: 16.85 },
+  dispersalReserve: { x0: -0.10, x1: 2.45, y0: 15.25, y1: 16.55 },
   greaseTrap: { hx: -3.05, hy: 12.90 },
 };
 
