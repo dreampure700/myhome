@@ -460,6 +460,134 @@ function renderElectricalPlanSVG() {
   { x: 0, y: 184, 'font-size': 7.2, 'font-weight': 700, fill: '#475569', 'text-anchor': 'middle' }, svg);
 }
 
+const PLAN3_DRAINAGE = {
+  septicTank: { x0: -2.55, x1: -0.15, y0: 13.70, y1: 14.95 },
+  greywaterUnit: { x0: 0.55, x1: 1.85, y0: 13.15, y1: 14.45 },
+  dispersalReserve: { x0: -0.10, x1: 2.45, y0: 15.25, y1: 16.85 },
+  greaseTrap: { hx: -3.05, hy: 12.90 },
+};
+
+function drawPlan3DrainageOverlay(svg, toX = tx, toY = ty, siteOffsets = null) {
+  const black = '#8b2d1d';
+  const grey = '#087e8b';
+  const conditional = '#a16207';
+  const cbDelta = archDelta('commonBath');
+  const siteMode = Boolean(siteOffsets);
+  const point = (hx, hy) => ({ x: toX(hx), y: toY(hy) });
+  const defs = el('defs', {}, svg);
+  const soilArrow = el('marker', { id: siteMode ? 'site-soil-arrow' : 'soil-arrow', markerWidth: 7, markerHeight: 7, refX: 6, refY: 3.5, orient: 'auto', markerUnits: 'userSpaceOnUse' }, defs);
+  el('path', { d: 'M 0 0 L 7 3.5 L 0 7 z', fill: black }, soilArrow);
+  const greyArrow = el('marker', { id: siteMode ? 'site-grey-arrow' : 'grey-arrow', markerWidth: 7, markerHeight: 7, refX: 6, refY: 3.5, orient: 'auto', markerUnits: 'userSpaceOnUse' }, defs);
+  el('path', { d: 'M 0 0 L 7 3.5 L 0 7 z', fill: grey }, greyArrow);
+
+  const route = (coords, color, width, dash, arrowId) => {
+    const d = coords.map((p, i) => {
+      const q = point(p.hx, p.hy);
+      return `${i ? 'L' : 'M'} ${q.x} ${q.y}`;
+    }).join(' ');
+    el('path', {
+      d, fill: 'none', stroke: color, 'stroke-width': width,
+      'stroke-dasharray': dash || 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      'marker-end': `url(#${arrowId})`, opacity: siteMode ? 0.9 : 0.88,
+      'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none',
+    }, svg);
+  };
+  const tag = (hx, hy, label, color = '#0f172a', fontSize = siteMode ? 5.4 : 6.2) => {
+    const p = point(hx, hy);
+    textEl(label, {
+      x: p.x, y: p.y, 'font-size': fontSize, 'font-weight': 900, fill: color,
+      'text-anchor': 'middle', 'paint-order': 'stroke', stroke: '#ffffff', 'stroke-width': siteMode ? 2.1 : 2.6,
+      'stroke-linejoin': 'round', 'pointer-events': 'none',
+    }, svg);
+  };
+  const accessChamber = (hx, hy, label) => {
+    const p = point(hx, hy);
+    el('circle', { cx: p.x, cy: p.y, r: siteMode ? 3.3 : 4.2, fill: '#fff7ed', stroke: black, 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, svg);
+    el('line', { x1: p.x - 2.2, y1: p.y - 2.2, x2: p.x + 2.2, y2: p.y + 2.2, stroke: black, 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, svg);
+    el('line', { x1: p.x - 2.2, y1: p.y + 2.2, x2: p.x + 2.2, y2: p.y - 2.2, stroke: black, 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, svg);
+    tag(hx + 0.30, hy + 0.15, label, black, siteMode ? 4.6 : 5.3);
+  };
+  const serviceBox = (rect, title, subtitle, stroke, fill, fontSize = siteMode ? 5.0 : 5.8) => {
+    const a = point(rect.x0, rect.y0), b = point(rect.x1, rect.y1);
+    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+    const w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+    el('rect', { x, y, width: w, height: h, rx: 2, fill, stroke, 'stroke-width': 1.8, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, svg);
+    const midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2;
+    textEl(title, { x: midX, y: midY - 2, 'font-size': fontSize, 'font-weight': 900, fill: stroke, 'text-anchor': 'middle', 'paint-order': 'stroke', stroke: '#ffffff', 'stroke-width': 2.1, 'pointer-events': 'none' }, svg);
+    textEl(subtitle, { x: midX, y: midY + 5, 'font-size': fontSize - 0.8, 'font-weight': 800, fill: '#334155', 'text-anchor': 'middle', 'paint-order': 'stroke', stroke: '#ffffff', 'stroke-width': 1.8, 'pointer-events': 'none' }, svg);
+  };
+
+  const tank = PLAN3_DRAINAGE.septicTank;
+  const greyUnit = PLAN3_DRAINAGE.greywaterUnit;
+  const reserve = PLAN3_DRAINAGE.dispersalReserve;
+  const mainX = -3.86;
+
+  // Separate soil branches from all three ground-level WCs and upper-floor ensuite stacks.
+  route([{ hx: -2.58, hy: 4.55 }, { hx: mainX, hy: 4.55 }], black, 1.45, '', siteMode ? 'site-soil-arrow' : 'soil-arrow');
+  route([{ hx: -0.72, hy: 4.55 }, { hx: mainX, hy: 4.55 }], black, 1.45, '', siteMode ? 'site-soil-arrow' : 'soil-arrow');
+  route([{ hx: 2.90 + cbDelta.x, hy: 5.42 + cbDelta.y }, { hx: 2.90 + cbDelta.x, hy: 5.85 + cbDelta.y }, { hx: mainX, hy: 5.85 + cbDelta.y }], black, 1.45, '', siteMode ? 'site-soil-arrow' : 'soil-arrow');
+  route([{ hx: 1.18, hy: 11.48 }, { hx: mainX, hy: 11.48 }], black, 1.45, '', siteMode ? 'site-soil-arrow' : 'soil-arrow');
+  route([{ hx: mainX, hy: 4.55 }, { hx: mainX, hy: 13.98 }, { hx: tank.x0, hy: 14.30 }], black, 2.0, '', siteMode ? 'site-soil-arrow' : 'soil-arrow');
+
+  // Serviceable inspection chambers at the outside bends and long-run intervals.
+  accessChamber(mainX, 6.90, 'IC-1');
+  accessChamber(mainX, 10.15, 'IC-2');
+  accessChamber(mainX, 13.05, 'IC-3');
+  tag(-3.28, 4.27, 'GROUND WCs + UPPER SOIL STACKS · DN100', black, siteMode ? 4.7 : 5.6);
+  tag(mainX - 0.20, 8.55, 'DN100 SOIL MAIN', black, siteMode ? 4.8 : 5.5);
+
+  // Shower/basin water stays separate; the kitchen branch receives a grease trap first.
+  route([{ hx: -2.58, hy: 4.90 }, { hx: -4.05, hy: 4.90 }], grey, 1.3, '5,3', siteMode ? 'site-grey-arrow' : 'grey-arrow');
+  route([{ hx: -0.72, hy: 4.90 }, { hx: -4.05, hy: 4.90 }], grey, 1.3, '5,3', siteMode ? 'site-grey-arrow' : 'grey-arrow');
+  route([{ hx: 1.18, hy: 11.78 }, { hx: -4.05, hy: 11.78 }], grey, 1.3, '5,3', siteMode ? 'site-grey-arrow' : 'grey-arrow');
+  route([{ hx: -4.05, hy: 4.90 }, { hx: -4.05, hy: 13.28 }, { hx: greyUnit.x0, hy: 13.80 }], grey, 1.7, '5,3', siteMode ? 'site-grey-arrow' : 'grey-arrow');
+  route([{ hx: -2.90, hy: 11.98 }, { hx: -2.90, hy: 12.55 }, { hx: PLAN3_DRAINAGE.greaseTrap.hx, hy: PLAN3_DRAINAGE.greaseTrap.hy }], grey, 1.3, '5,3', siteMode ? 'site-grey-arrow' : 'grey-arrow');
+  route([{ hx: PLAN3_DRAINAGE.greaseTrap.hx, hy: PLAN3_DRAINAGE.greaseTrap.hy }, { hx: -2.90, hy: 13.20 }, { hx: 0.25, hy: 13.20 }, { hx: greyUnit.x0, hy: 13.80 }], grey, 1.7, '5,3', siteMode ? 'site-grey-arrow' : 'grey-arrow');
+  route([{ hx: (greyUnit.x0 + greyUnit.x1) / 2, hy: greyUnit.y1 }, { hx: (greyUnit.x0 + greyUnit.x1) / 2, hy: reserve.y0 }], grey, 1.5, '2,3', siteMode ? 'site-grey-arrow' : 'grey-arrow');
+  tag(-4.18, 9.10, 'GREYWATER · DN75/100', grey, siteMode ? 4.5 : 5.2);
+
+  // Conditionally permitted effluent absorption area: retain only after soil and well checks.
+  const pA = point(reserve.x0, reserve.y0), pB = point(reserve.x1, reserve.y1);
+  const reserveX = Math.min(pA.x, pB.x), reserveY = Math.min(pA.y, pB.y);
+  const reserveW = Math.abs(pB.x - pA.x), reserveH = Math.abs(pB.y - pA.y);
+  el('rect', { x: reserveX, y: reserveY, width: reserveW, height: reserveH, rx: 3, fill: '#fef3c7', 'fill-opacity': 0.32, stroke: conditional, 'stroke-width': 1.6, 'stroke-dasharray': '6,4', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, svg);
+  for (let i = 1; i <= 3; i++) {
+    const hy = reserve.y0 + (reserve.y1 - reserve.y0) * i / 4;
+    const p0 = point(reserve.x0 + 0.15, hy), p1 = point(reserve.x1 - 0.15, hy);
+    el('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: conditional, 'stroke-width': 1, 'stroke-dasharray': '3,4', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, svg);
+  }
+  tag((reserve.x0 + reserve.x1) / 2, (reserve.y0 + reserve.y1) / 2, 'CONDITIONAL SOIL-DISPERSAL ZONE', conditional, siteMode ? 4.8 : 5.4);
+  tag((reserve.x0 + reserve.x1) / 2, (reserve.y0 + reserve.y1) / 2 + 0.28, 'only if percolation + well clearances pass', conditional, siteMode ? 4.2 : 4.8);
+
+  serviceBox(tank, '2-CHAMBER SEPTIC TANK', 'SCHEMATIC 2.4 × 1.25 m FOOTPRINT', black, '#fff7ed');
+  const tankA = point(tank.x0 + (tank.x1 - tank.x0) / 2, tank.y0 + 0.04);
+  const tankB = point(tank.x0 + (tank.x1 - tank.x0) / 2, tank.y1 - 0.04);
+  el('line', { x1: tankA.x, y1: tankA.y, x2: tankB.x, y2: tankB.y, stroke: black, 'stroke-width': 1.1, 'stroke-dasharray': '3,2', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, svg);
+  [tank.x0 + 0.52, tank.x1 - 0.52].forEach((hx) => {
+    const p = point(hx, (tank.y0 + tank.y1) / 2);
+    el('circle', { cx: p.x, cy: p.y, r: siteMode ? 2.3 : 3.2, fill: '#ffffff', stroke: black, 'stroke-width': 1.2, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, svg);
+  });
+  serviceBox(greyUnit, 'GREYWATER FILTER / REUSE', 'KITCHEN GREASE TRAP → FILTER', grey, '#ecfeff');
+  const grease = point(PLAN3_DRAINAGE.greaseTrap.hx, PLAN3_DRAINAGE.greaseTrap.hy);
+  el('rect', { x: grease.x - (siteMode ? 4 : 5), y: grease.y - (siteMode ? 4 : 5), width: siteMode ? 8 : 10, height: siteMode ? 8 : 10, rx: 2, fill: '#ecfeff', stroke: grey, 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, svg);
+  tag(PLAN3_DRAINAGE.greaseTrap.hx, PLAN3_DRAINAGE.greaseTrap.hy - 0.20, 'GT', grey, siteMode ? 4.8 : 5.7);
+
+  if (!siteMode) {
+    tag(0, -820, 'PLAN 3 · SANITARY + WASTEWATER ROUTING', '#0f172a', 10);
+    tag(0, 184, 'Rainwater downpipes remain on a separate stormwater route · do not connect to foul drains or the soakage field.', '#334155', 6.0);
+  }
+}
+
+function renderPlan3DrainageSVG() {
+  const previousMode = state.drawingMode;
+  state.drawingMode = 'ground';
+  renderFloorPlanSVG();
+  state.drawingMode = previousMode;
+  const svg = document.getElementById('floorplan-svg');
+  if (svg) drawPlan3DrainageOverlay(svg);
+  return svg;
+}
+
 function drawDimLine(parent, x1, y1, x2, y2, label, textOffset = -8, vertical = false) {
   const g = el('g', { class: 'dim-line' }, parent);
   el('line', { x1, y1, x2, y2, stroke: '#1e293b', 'stroke-width': 1.1 }, g);
@@ -497,6 +625,7 @@ function drawDimLine(parent, x1, y1, x2, y2, label, textOffset = -8, vertical = 
 function renderFloorPlanSVG() {
   if (state.drawingMode === 'structure') return renderStructuralPlanSVG();
   if (state.drawingMode === 'electrical') return renderElectricalPlanSVG();
+  if (state.drawingMode === 'drainage' && currentPlanId === 'plan3') return renderPlan3DrainageSVG();
   if (state.drawingMode === 'upper' && currentPlanId === 'plan3') return renderPlan3UpperFloorSVG();
   const host = document.getElementById('floorplan-host');
   host.innerHTML = '';
@@ -1272,6 +1401,12 @@ function renderSitePlanSVG() {
   el('circle', { cx: cxN, cy: cyN, r: 18, fill: '#fff', stroke: '#0f172a', 'stroke-width': 1.4 }, svg);
   el('polygon', { points: `${cxN},${cyN - 13} ${cxN - 6},${cyN + 4} ${cxN},${cyN} ${cxN + 6},${cyN + 4}`, fill: '#dc2626' }, svg);
   textEl('N', { x: cxN, y: cyN + 14, 'font-size': 9, 'font-weight': 800, fill: '#0f172a', 'text-anchor': 'middle' }, svg);
+
+  if (currentPlanId === 'plan3' && state.drawingMode === 'drainage') {
+    const siteX = (houseX) => sx((state.mirrorX ? -houseX : houseX) + hxOff);
+    const siteY = (houseY) => sy(hyOff + houseY);
+    drawPlan3DrainageOverlay(svg, siteX, siteY, { hxOff, hyOff });
+  }
 }
 
 function renderTables() {
@@ -1657,6 +1792,8 @@ function syncPlanChrome2D() {
   }
   const upperButton = document.getElementById('upper-floor-view-btn');
   if (upperButton) upperButton.classList.toggle('hidden', currentPlanId !== 'plan3');
+  const drainageButton = document.getElementById('drainage-view-btn');
+  if (drainageButton) drainageButton.classList.toggle('hidden', currentPlanId !== 'plan3');
   const electricalFloorSwitch = document.getElementById('electrical-floor-switch');
   if (electricalFloorSwitch) electricalFloorSwitch.classList.toggle('hidden', currentPlanId !== 'plan3' || state.drawingMode !== 'electrical');
   document.querySelectorAll('[data-electrical-floor]').forEach((button) => {
@@ -1667,7 +1804,13 @@ function syncPlanChrome2D() {
   });
   const heading = document.getElementById('floorplan-heading-2d');
   const drawingNote = document.getElementById('drawing-note-2d');
-  if (state.drawingMode === 'electrical') {
+  if (state.drawingMode === 'drainage' && currentPlanId === 'plan3') {
+    if (heading) heading.textContent = 'Plan 3 · Sanitary + Wastewater Drainage';
+    if (drawingNote) {
+      drawingNote.classList.add('warning');
+      drawingNote.innerHTML = '<strong>Legend:</strong> solid rust = toilet soil line to two-chamber septic tank · dashed teal = bath/kitchen greywater to grease trap and filter/reuse unit · IC = rodding/inspection access · dashed amber = conditional soil-dispersal reserve. Roof rainwater is separate. Tank capacity, pipe falls and the final disposal method depend on occupancy, levels, soil percolation and drinking-well clearances; confirm to IS 2470 and local authority requirements before construction.';
+    }
+  } else if (state.drawingMode === 'electrical') {
     const floorName = currentPlanId === 'plan3' && state.electricalFloor === 'upper' ? 'First-Floor' : 'Ground-Floor';
     if (heading) heading.textContent = `${currentPlanId.toUpperCase()} · ${floorName} Electrical Only`;
     if (drawingNote) {
@@ -1697,7 +1840,9 @@ function syncPlanChrome2D() {
   }
   const notesEl = document.getElementById('plan-notes-2d');
   if (notesEl) {
-    notesEl.innerHTML = state.drawingMode === 'electrical'
+    notesEl.innerHTML = state.drawingMode === 'drainage' && currentPlanId === 'plan3'
+      ? '<strong>Plan 3 drainage concept:</strong> Ground and first-floor toilet branches join a DN100 soil main and flow to the rear-yard septic tank. Shower/basin water stays separate; kitchen sink water passes through a grease trap before the greywater filter/reuse unit. A small dispersal reserve is shown only for consideration if soil percolation, seasonal groundwater depth, setbacks and well separation are suitable. Provide accessible cleanouts at bends; keep roof water out of the sanitary system. This is a route concept, not a construction-ready sizing or invert-level schedule.'
+      : state.drawingMode === 'electrical'
       ? `<strong>Electrical Only (${currentPlanId.toUpperCase()}${currentPlanId === 'plan3' && state.electricalFloor === 'upper' ? ' · First Floor' : ' · Ground Floor'}):</strong> The drawing shows light / fan points, switches, general and dedicated sockets, data points where used, the incoming meter and earth point, and the main distribution board. Plan 3’s first-floor option shows a sub-board and a protected feeder riser. Dashed colored runs are schematic routes only. Final circuit separation, load schedule, cable sizes, earthing, wet-area RCD protection and device locations must be checked by a licensed electrician for the site and local code.`
       : state.drawingMode === 'structure'
       ? `<strong>Structure-only view (${currentPlanId.toUpperCase()}):</strong> Column grid lines A–C and 1–${getStructuralGrid(currentPlanId, activePlan.houseLengthM || HOUSE.lengthM).yAxes.length} align with exterior walls and the central spine. The stair opening has a perimeter trim-beam outline at the first-floor slab only; Plan 3's roof-level frame is continuous above it. Plans 1 and 2 show their ground-floor frame. This concept view does not size members, reinforcement or foundations; final structural design needs verified site, soil and loading data.`
@@ -1737,7 +1882,7 @@ document.querySelectorAll('.plan-pill[data-plan]').forEach((btn) => {
     activePlan = getPlanSpec(currentPlanId);
     layoutState = loadLayoutState(currentPlanId);
     if (currentPlanId !== 'plan3') {
-      if (state.drawingMode === 'upper') state.drawingMode = 'ground';
+      if (state.drawingMode === 'upper' || state.drawingMode === 'drainage') state.drawingMode = 'ground';
       state.electricalFloor = 'ground';
     }
     state.selectedFurnitureId = null;
@@ -1748,6 +1893,7 @@ document.querySelectorAll('.plan-pill[data-plan]').forEach((btn) => {
 document.querySelectorAll('[data-drawing-mode]').forEach((btn) => {
   btn.addEventListener('click', () => {
     if (btn.dataset.drawingMode === 'upper' && currentPlanId !== 'plan3') return;
+    if (btn.dataset.drawingMode === 'drainage' && currentPlanId !== 'plan3') return;
     const previousMode = state.drawingMode;
     if (btn.dataset.drawingMode === 'upper') state.electricalFloor = 'upper';
     else if (btn.dataset.drawingMode === 'ground') state.electricalFloor = 'ground';
