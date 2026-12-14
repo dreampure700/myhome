@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   PLOT, HOUSE, PORCH, SPIRAL_STAIR,
-  DEFAULT_ARCHITECTURE, FURNITURE_CATALOG, getPlotHalfWidthAtY, loadLayoutState, saveLayoutState, resetLayoutState,
+  PLAN3_COMMON_BATH_RECT, getArchitectureDefaults,
+  FURNITURE_CATALOG, getPlotHalfWidthAtY, loadLayoutState, saveLayoutState, resetLayoutState,
   computeAreaStats, fmtFeetInches, getActivePlanId, setActivePlanId, getPlanSpec,
 } from './planData.js';
 import {
@@ -46,9 +47,26 @@ function fmtSignedLength(meters) {
 }
 
 function archDelta(id) {
-  const def = DEFAULT_ARCHITECTURE[id];
+  const def = getArchitectureDefaults(currentPlanId)[id];
   const pos = layoutState.architecture?.[id] || def;
   return { x: pos.hx - def.hx, y: pos.hy - def.hy };
+}
+
+function architectureEditLimits(id) {
+  if (currentPlanId === 'plan3') {
+    return id === 'stair'
+      ? { minX: 1.55, maxX: 2.35, minY: 7.90, maxY: 8.10 }
+      : { minX: 2.85, maxX: 2.90, minY: 11.775, maxY: 11.775 };
+  }
+  return id === 'stair'
+    ? { minX: 2.35, maxX: 2.35, minY: currentPlanId === 'plan1' || currentPlanId === 'plan2' ? 6.35 : 6.45, maxY: currentPlanId === 'plan1' || currentPlanId === 'plan2' ? 6.50 : 6.65 }
+    : { minX: 2.90, maxX: 2.90, minY: 5.425, maxY: 5.60 };
+}
+
+function commonBathBaseRect() {
+  return currentPlanId === 'plan3'
+    ? PLAN3_COMMON_BATH_RECT
+    : { x0: 2.35, x1: 3.45, y0: 4.80, y1: 6.05 };
 }
 
 function activeSpiralStair() {
@@ -835,8 +853,9 @@ function buildHouse() {
   const houseLen = activePlan.houseLengthM || HOUSE.lengthM;
   const cbDelta = archDelta('commonBath');
   const cbDrop = 0.32;
-  const cbX0 = 2.35 + cbDelta.x, cbX1 = 3.45 + cbDelta.x;
-  const cbY0 = 4.80 + cbDelta.y, cbY1 = 6.05 + cbDelta.y;
+  const bathRect = commonBathBaseRect();
+  const cbX0 = bathRect.x0 + cbDelta.x, cbX1 = bathRect.x1 + cbDelta.x;
+  const cbY0 = bathRect.y0 + cbDelta.y, cbY1 = bathRect.y1 + cbDelta.y;
 
   // Main plinth carved around the sunken guest Common WC pit (-0.32 m)
   [
@@ -872,20 +891,25 @@ function buildHouse() {
   activePlan.rooms.forEach((sourceRoom) => {
     const d = sourceRoom.id === 'common_bath' ? archDelta('commonBath') : { x: 0, y: 0 };
     const r = { ...sourceRoom, x0: sourceRoom.x0 + d.x, x1: sourceRoom.x1 + d.x, y0: sourceRoom.y0 + d.y, y1: sourceRoom.y1 + d.y };
-    const fMat = FLOOR_MATS[r.floorType].clone();
-    if (fMat.map) {
-      fMat.map = fMat.map.clone();
-      fMat.map.needsUpdate = true;
-      fMat.map.repeat.set((r.x1 - r.x0) / 1.8, (r.y1 - r.y0) / 1.8);
-    }
+    const floorRects = sourceRoom.floorRects || [{ x0: sourceRoom.x0, x1: sourceRoom.x1, y0: sourceRoom.y0, y1: sourceRoom.y1 }];
     const isSunkenBath = r.id === 'common_bath';
     const floorBase = isSunkenBath ? P - cbDrop : P;
-    const floor = addHouseBox(houseGroup, r.x0, r.x1, r.y0, r.y1, floorBase, floorBase + 0.02, fMat, false, true);
-    floor.userData = { roomId: r.id, baseColor: fMat.color.getHex() };
-    clickableFloors.push(floor);
+    floorRects.forEach((rect) => {
+      const x0 = rect.x0 + d.x, x1 = rect.x1 + d.x;
+      const y0 = rect.y0 + d.y, y1 = rect.y1 + d.y;
+      const fMat = FLOOR_MATS[r.floorType].clone();
+      if (fMat.map) {
+        fMat.map = fMat.map.clone();
+        fMat.map.needsUpdate = true;
+        fMat.map.repeat.set((x1 - x0) / 1.8, (y1 - y0) / 1.8);
+      }
+      const floor = addHouseBox(houseGroup, x0, x1, y0, y1, floorBase, floorBase + 0.02, fMat, false, true);
+      floor.userData = { roomId: r.id, baseColor: fMat.color.getHex() };
+      clickableFloors.push(floor);
+    });
     if (isSunkenBath) {
-      // Interior step-down inside D7 threshold plus tiled east plinth face down to sunken floor level
-      addHouseBox(houseGroup, r.x0 + 0.14, r.x1 - 0.12, r.y0, r.y0 + 0.20, floorBase + 0.02, P - cbDrop / 2, MATS.woodMed, false, true);
+      // Interior step-down inside D7 threshold plus tiled east plinth face down to sunken floor level.
+      addHouseBox(houseGroup, r.x0, r.x0 + 0.20, r.y0 + 0.14, r.y1 - 0.14, floorBase + 0.02, P - cbDrop / 2, MATS.woodMed, false, true);
       addHouseBox(houseGroup, r.x1 - 0.015, r.x1, r.y0, r.y1, floorBase + 0.02, P, MATS.intWall, false, true);
     }
   });
@@ -1109,9 +1133,10 @@ function buildHouse() {
 
   const archHitMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
   const bathDelta = archDelta('commonBath');
+  const bathHitRect = commonBathBaseRect();
   [
     { id: 'stair', x0: groundStair.hx - groundStair.radiusM, x1: groundStair.hx + groundStair.radiusM, y0: groundStair.hy - groundStair.radiusM, y1: groundStair.hy + groundStair.radiusM },
-    { id: 'commonBath', x0: 2.25 + bathDelta.x, x1: 3.45 + bathDelta.x, y0: 4.68 + bathDelta.y, y1: 6.15 + bathDelta.y },
+    { id: 'commonBath', x0: bathHitRect.x0 - 0.10 + bathDelta.x, x1: bathHitRect.x1 + bathDelta.x, y0: bathHitRect.y0 - 0.12 + bathDelta.y, y1: bathHitRect.y1 + 0.10 + bathDelta.y },
   ].forEach((hit) => {
     const p0 = houseToWorld(hit.x0, hit.y0), p1 = houseToWorld(hit.x1, hit.y1);
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(p1.x - p0.x), 0.025, Math.abs(p1.z - p0.z)), archHitMaterial);
@@ -2479,12 +2504,10 @@ renderer.domElement.addEventListener('pointermove', (e) => {
     }
     if (draggingArchitecture) {
       const pos = layoutState.architecture[draggingArchitecture];
-      const minX = draggingArchitecture === 'stair' ? 2.35 : 2.90;
-      const maxX = draggingArchitecture === 'stair' ? 2.35 : 2.90;
-      const minY = draggingArchitecture === 'stair' ? (currentPlanId === 'plan1' || currentPlanId === 'plan2' ? 6.35 : 6.45) : 5.425;
-      const maxY = draggingArchitecture === 'stair' ? (currentPlanId === 'plan1' || currentPlanId === 'plan2' ? 6.50 : 6.65) : 5.60;
-      pos.hx = snapVal(Math.max(minX, Math.min(maxX, hPos.hx + dragOffsetHx)));
-      pos.hy = snapVal(Math.max(minY, Math.min(maxY, hPos.hy + dragOffsetHy)));
+      const limits = architectureEditLimits(draggingArchitecture);
+      const snapArchitecture = (value) => state.snapGrid ? Math.round(value * 20) / 20 : +value.toFixed(2);
+      pos.hx = snapArchitecture(Math.max(limits.minX, Math.min(limits.maxX, hPos.hx + dragOffsetHx)));
+      pos.hy = snapArchitecture(Math.max(limits.minY, Math.min(limits.maxY, hPos.hy + dragOffsetHy)));
       dragDidMove = true;
       rebuildAll();
       return;

@@ -1,6 +1,7 @@
 import {
   PLOT, HOUSE, PORCH, SPIRAL_STAIR,
-  DEFAULT_ARCHITECTURE, getPlotHalfWidthAtY, loadLayoutState, saveLayoutState, resetLayoutState,
+  PLAN3_ARCHITECTURE, PLAN3_COMMON_BATH_RECT, getArchitectureDefaults,
+  getPlotHalfWidthAtY, loadLayoutState, saveLayoutState, resetLayoutState,
   computeAreaStats, fmtFeetInches, getActivePlanId, setActivePlanId, getPlanSpec,
 } from './planData.js';
 import {
@@ -19,7 +20,7 @@ let activePlan = getPlanSpec(currentPlanId);
 let layoutState = loadLayoutState(currentPlanId);
 
 function archDelta(id) {
-  const def = DEFAULT_ARCHITECTURE[id];
+  const def = getArchitectureDefaults(currentPlanId)[id];
   const pos = layoutState.architecture?.[id] || def;
   return { x: pos.hx - def.hx, y: pos.hy - def.hy };
 }
@@ -32,9 +33,27 @@ function activeSpiralStair() {
 
 function stairEditBounds() {
   const spec = currentPlanId === 'plan3' ? PLAN3_SPIRAL_STAIR : SPIRAL_STAIR;
-  const dx = spec.hx - DEFAULT_ARCHITECTURE.stair.hx;
-  const dy = spec.hy - DEFAULT_ARCHITECTURE.stair.hy;
+  const def = getArchitectureDefaults(currentPlanId).stair;
+  const dx = spec.hx - def.hx;
+  const dy = spec.hy - def.hy;
   return { x0: dx - spec.radiusM, x1: dx + spec.radiusM, y0: dy - spec.radiusM, y1: dy + spec.radiusM };
+}
+
+function architectureEditLimits(id) {
+  if (currentPlanId === 'plan3') {
+    return id === 'stair'
+      ? { minX: 1.55, maxX: 2.35, minY: 7.90, maxY: 8.10 }
+      : { minX: 2.85, maxX: 2.90, minY: 11.775, maxY: 11.775 };
+  }
+  return id === 'stair'
+    ? { minX: 2.35, maxX: 2.35, minY: currentPlanId === 'plan1' || currentPlanId === 'plan2' ? 6.35 : 6.45, maxY: currentPlanId === 'plan1' || currentPlanId === 'plan2' ? 6.50 : 6.65 }
+    : { minX: 2.90, maxX: 2.90, minY: 5.425, maxY: 5.60 };
+}
+
+function commonBathBaseRect() {
+  return currentPlanId === 'plan3'
+    ? PLAN3_COMMON_BATH_RECT
+    : { x0: 2.35, x1: 3.45, y0: 4.80, y1: 6.05 };
 }
 
 function movedWall(wall) {
@@ -525,7 +544,11 @@ function drawPlan3DrainageOverlay(svg, toX = tx, toY = ty, siteOffsets = null) {
   // Separate soil branches from all three ground-level WCs and upper-floor ensuite stacks.
   route([{ hx: -2.58, hy: 4.55 }, { hx: mainX, hy: 4.55 }], black, 1.45, '', siteMode ? 'site-soil-arrow' : 'soil-arrow');
   route([{ hx: -0.72, hy: 4.55 }, { hx: mainX, hy: 4.55 }], black, 1.45, '', siteMode ? 'site-soil-arrow' : 'soil-arrow');
-  route([{ hx: 2.90 + cbDelta.x, hy: 5.42 + cbDelta.y }, { hx: 2.90 + cbDelta.x, hy: 5.85 + cbDelta.y }, { hx: mainX, hy: 5.85 + cbDelta.y }], black, 1.45, '', siteMode ? 'site-soil-arrow' : 'soil-arrow');
+  route([
+    { hx: PLAN3_ARCHITECTURE.commonBath.hx + cbDelta.x, hy: PLAN3_ARCHITECTURE.commonBath.hy + cbDelta.y + 0.14 },
+    { hx: PLAN3_ARCHITECTURE.commonBath.hx + cbDelta.x, hy: 11.48 + cbDelta.y },
+    { hx: mainX, hy: 11.48 + cbDelta.y },
+  ], black, 1.45, '', siteMode ? 'site-soil-arrow' : 'soil-arrow');
   route([{ hx: 1.18, hy: 11.48 }, { hx: mainX, hy: 11.48 }], black, 1.45, '', siteMode ? 'site-soil-arrow' : 'soil-arrow');
   route([{ hx: mainX, hy: 4.55 }, { hx: mainX, hy: 13.98 }, { hx: tank.x0, hy: 14.30 }], black, 2.0, '', siteMode ? 'site-soil-arrow' : 'soil-arrow');
 
@@ -666,8 +689,10 @@ function renderFloorPlanSVG() {
   stats.roomStats.forEach((sourceRoom) => {
     const d = sourceRoom.id === 'common_bath' ? archDelta('commonBath') : { x: 0, y: 0 };
     const r = { ...sourceRoom, x0: sourceRoom.x0 + d.x, x1: sourceRoom.x1 + d.x, y0: sourceRoom.y0 + d.y, y1: sourceRoom.y1 + d.y };
-    const rr = rectFromHouse(r.x0, r.x1, r.y0, r.y1);
-    el('rect', { x: rr.x, y: rr.y, width: rr.w, height: rr.h, fill: r.color, opacity: 0.65 }, svg);
+    (sourceRoom.floorRects || [{ x0: sourceRoom.x0, x1: sourceRoom.x1, y0: sourceRoom.y0, y1: sourceRoom.y1 }]).forEach((floorRect) => {
+      const rr = rectFromHouse(floorRect.x0 + d.x, floorRect.x1 + d.x, floorRect.y0 + d.y, floorRect.y1 + d.y);
+      el('rect', { x: rr.x, y: rr.y, width: rr.w, height: rr.h, fill: r.color, opacity: 0.65 }, svg);
+    });
   });
 
   // ==================== SPIRAL STAIR + FLOOR OPENING ====================
@@ -675,9 +700,10 @@ function renderFloorPlanSVG() {
   const stairD = archDelta('stair');
   const stair = activeSpiralStair();
   const wcD = archDelta('commonBath');
-  const wcCorner = rectFromHouse(2.35 + wcD.x, 3.45 + wcD.x, 4.80 + wcD.y, 6.05 + wcD.y);
+  const bathRect = commonBathBaseRect();
+    const wcCorner = rectFromHouse(bathRect.x0 + wcD.x, bathRect.x1 + wcD.x, bathRect.y0 + wcD.y, bathRect.y1 + wcD.y);
   el('rect', { x: wcCorner.x, y: wcCorner.y, width: wcCorner.w, height: wcCorner.h, fill: '#cfe9f0', opacity: 0.85, stroke: '#0284c7', 'stroke-width': 1, 'stroke-dasharray': '4,3', 'data-arch-id': 'commonBath', style: state.editMode ? 'cursor:move' : '' }, svg);
-  const wcStep = rectFromHouse(2.49 + wcD.x, 3.33 + wcD.x, 4.80 + wcD.y, 4.98 + wcD.y);
+  const wcStep = rectFromHouse(bathRect.x0 + wcD.x, bathRect.x0 + wcD.x + 0.20, bathRect.y0 + wcD.y + 0.14, bathRect.y1 + wcD.y - 0.14);
   el('rect', { x: wcStep.x, y: wcStep.y, width: wcStep.w, height: wcStep.h, fill: '#bae6fd', stroke: '#0284c7', 'stroke-width': 0.8 }, svg);
   const spiralCx = stair.hx;
   const spiralCy = stair.hy;
@@ -1139,8 +1165,9 @@ function renderFloorPlanSVG() {
   stats.roomStats.forEach((r) => {
     const sd = r.id === 'staircase' ? archDelta('stair') : { x: 0, y: 0 };
     const rd = r.id === 'common_bath' ? archDelta('commonBath') : { x: 0, y: 0 };
-    const cx = r.id === 'staircase' ? tx(2.35 + sd.x) : tx((r.x0 + r.x1) / 2 + rd.x);
-    const cy = r.id === 'staircase' ? ty(7.58 + sd.y) : ty((r.y0 + r.y1) / 2 + rd.y);
+    const plan3StairLabel = currentPlanId === 'plan3' && r.id === 'staircase';
+    const cx = r.id === 'staircase' ? tx((plan3StairLabel ? 0.82 : 2.35) + sd.x) : tx((r.x0 + r.x1) / 2 + rd.x);
+    const cy = r.id === 'staircase' ? ty((plan3StairLabel ? 6.60 : 7.58) + sd.y) : ty((r.y0 + r.y1) / 2 + rd.y);
     const roomPxW = (r.x1 - r.x0) * S;
     const isNarrow = r.id === 'common_bath';
     const boxW = isNarrow ? 50 : Math.min(136, Math.max(76, roomPxW - 8));
@@ -1665,12 +1692,10 @@ function attach2DDragHandlers() {
       }
       if (dragArchitecture) {
         const pos = layoutState.architecture[dragArchitecture];
-        const minX = dragArchitecture === 'stair' ? 2.35 : 2.90;
-        const maxX = dragArchitecture === 'stair' ? 2.35 : 2.90;
-        const minY = dragArchitecture === 'stair' ? (currentPlanId === 'plan1' || currentPlanId === 'plan2' ? 6.35 : 6.45) : 5.425;
-        const maxY = dragArchitecture === 'stair' ? (currentPlanId === 'plan1' || currentPlanId === 'plan2' ? 6.50 : 6.65) : 5.60;
-        pos.hx = Math.round(Math.max(minX, Math.min(maxX, origHx + dxM)) * 10) / 10;
-        pos.hy = Math.round(Math.max(minY, Math.min(maxY, origHy + dyM)) * 10) / 10;
+        const limits = architectureEditLimits(dragArchitecture);
+        const step = currentPlanId === 'plan3' ? 20 : 10;
+        pos.hx = Math.round(Math.max(limits.minX, Math.min(limits.maxX, origHx + dxM)) * step) / step;
+        pos.hy = Math.round(Math.max(limits.minY, Math.min(limits.maxY, origHy + dyM)) * step) / step;
         if (architecturePreview) {
           const isStair = dragArchitecture === 'stair';
           const bounds = isStair ? stairEditBounds() : { x0: -0.65, x1: 0.55, y0: -0.745, y1: 0.725 };
@@ -1851,8 +1876,8 @@ function syncPlanChrome2D() {
       : currentPlanId === 'plan3'
       ? `<strong>Architectural Notes (Plan 3):</strong>
       (1) This <strong>compact 2-bedroom rectangular plan (7.30 × 12.60 m)</strong> duplicates Plan 1 without Bedroom 3, Bath 3, or the Laundry room, expanding the Dining Room north to align flush with the West Kitchen for a clean rectangular footprint. Roughly <strong>58% of the 5.735-cent site</strong> stays open.
-       (2) Plan 3 adds a full upper floor with <strong>three equal bedrooms above the west kitchen wing and an open east hall</strong>; a compact <strong>Ø ${(PLAN3_SPIRAL_STAIR.radiusM * 2).toFixed(2)} m spiral stair</strong> sits beside the guest WC and ends at the first-floor hall. Its <strong>${(PLAN3_SPIRAL_STAIR.openingHalfM * 2).toFixed(2)} × ${(PLAN3_SPIRAL_STAIR.openingHalfM * 2).toFixed(2)} m opening</strong> passes through the first-floor slab only; the roof slab above is continuous and has no stair access. Use the Structure Only option to inspect the preliminary column, beam and stair-trim grid.
-      (3) North-wing layout: Expanded Dining opens west via <strong>D_KITCH</strong> into the West Kitchen, which gains direct north rear-yard access via <strong>D6</strong> and north window <strong>W8</strong>, while Dining gains north window <strong>W4</strong> alongside east window <strong>W2</strong>. Clear room dimensions are listed after wall thickness is deducted.`
+       (2) Plan 3 adds a full upper floor with <strong>three equal bedrooms above the west kitchen wing and an open east hall</strong>. The <strong>Ø ${(PLAN3_SPIRAL_STAIR.radiusM * 2).toFixed(2)} m spiral stair</strong> sits at the dining entrance corner, rises to the first-floor hall, and lines up with the <strong>${(PLAN3_SPIRAL_STAIR.openingHalfM * 2).toFixed(2)} × ${(PLAN3_SPIRAL_STAIR.openingHalfM * 2).toFixed(2)} m first-floor opening</strong>; the roof slab stays continuous. Use Structure Only to inspect the preliminary column, beam, and stair-trim grid.
+      (3) The sunken common WC sits in the dining room's north-east corner and opens directly from dining. A high east-wall vent serves the WC; W2 and W4 keep the dining area bright. Dining opens west into the U-shaped kitchen without a dividing wall, and the kitchen has direct rear-yard access via <strong>D6</strong> and north window <strong>W8</strong>. Clear room dimensions are listed after wall thickness is deducted.`
       : currentPlanId === 'plan2'
       ? `<strong>Architectural Notes (Plan 2):</strong>
       (1) This <strong>3-bedroom plan keeps all bedrooms and attached bathrooms equal in clear internal size</strong>, plus the sunken corner guest WC and laundry/storage room. All room dimensions and areas are measured after the ${WALL_THICKNESS_IN}-inch wall thickness; roughly <strong>52% of the 5.735-cent site</strong> stays open.

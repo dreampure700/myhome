@@ -2,12 +2,13 @@ import {
   WALL_THICKNESS_M, normalizeWallThickness, alignOpeningsToWalls,
   alignRoomsToWalls, wallFootprintArea, doorOpeningExclusions,
 } from './wallGeometry.js';
+import { PLAN3_ARCHITECTURE } from './planData.js';
 
-// Plan 3 uses a compact spiral beside the common bathroom. Its opening is
-// only through the first-floor slab; the terrace roof above stays solid.
+// Plan 3 places the compact spiral at the dining entry. Its opening is only
+// through the first-floor slab; the terrace roof above stays solid.
 export const PLAN3_SPIRAL_STAIR = {
-  hx: 2.25,
-  hy: 7.05,
+  hx: PLAN3_ARCHITECTURE.stair.hx,
+  hy: PLAN3_ARCHITECTURE.stair.hy,
   radiusM: 0.90,
   innerRadiusM: 0.11,
   openingHalfM: 1.05,

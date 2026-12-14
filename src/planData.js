@@ -558,6 +558,20 @@ export const DEFAULT_ARCHITECTURE = {
   commonBath: { hx: 2.90, hy: 5.425 },
 };
 
+export const PLAN3_ARCHITECTURE = {
+  stair: { hx: 2.25, hy: 8.15 },
+  commonBath: { hx: 2.90, hy: 11.775 },
+};
+
+export const PLAN3_COMMON_BATH_RECT = { x0: 2.35, x1: 3.45, y0: 11.15, y1: 12.40 };
+
+export function getArchitectureDefaults(planId = 'plan1') {
+  return {
+    ...structuredClone(DEFAULT_ARCHITECTURE),
+    ...(planId === 'plan3' ? structuredClone(PLAN3_ARCHITECTURE) : {}),
+  };
+}
+
 export function getPlotHalfWidthAtY(py) {
   const t = Math.max(0, Math.min(1, py / PLOT.depthM));
   return (PLOT.frontSouthM + (PLOT.backNorthM - PLOT.frontSouthM) * t) / 2;
@@ -728,15 +742,28 @@ const PLAN3_REMOVED_ROOMS = new Set(['kids_room', 'bath_3', 'laundry_storage']);
 const ROOMS_PLAN3_OVERRIDES = {
   staircase: {
     name: 'Stair Hall (To First Floor)',
-    shortName: 'Stairs / Landing',
-    notes: 'Compact 1.80 m diameter spiral stair beside the living-room guest WC rises only to the first-floor hall. The 2.10 m square opening is through the first-floor slab only; the roof slab remains solid.',
+    shortName: 'Stair Hall',
+    areaOverrideSqM: 10.24,
+    notes: 'Open stair hall at the south-east dining entrance; the 1.80 m spiral stair rises only to the first-floor hall. Its 2.10 m square opening is through the first-floor slab only; the roof slab stays solid.',
+  },
+  common_bath: {
+    x0: PLAN3_COMMON_BATH_RECT.x0,
+    x1: PLAN3_COMMON_BATH_RECT.x1,
+    y0: PLAN3_COMMON_BATH_RECT.y0,
+    y1: PLAN3_COMMON_BATH_RECT.y1,
+    notes: 'Compact sunken guest WC in the north-east dining corner, with a discreet entrance from the dining area and a high vent to the east. Floor drops 0.32 m inside D7.',
   },
   dining: {
     x0: 0.30,
     x1: 3.45,
     y0: 8.05,
     y1: 12.40,
-    notes: 'Expanded bright dining zone (3.15 × 4.35 m) extending north to align flush with the West Kitchen for a complete rectangular footprint; opens west into the Kitchen via D_KITCH with east window W2 and north window W4.',
+    areaOverrideSqM: 12.33,
+    floorRects: [
+      { x0: 0.30, x1: 3.45, y0: 8.05, y1: 11.15 },
+      { x0: 0.30, x1: 2.35, y0: 11.15, y1: 12.40 },
+    ],
+    notes: 'Open dining area shares the south-east entrance corner with the spiral stair and retains a bright north window bay. A compact sunken guest WC occupies the north-east corner; there is no partition between dining and kitchen.',
   },
   kitchen: {
     notes: 'പടിഞ്ഞാറൻ വിങ്ങിലെ U-രൂപ അടുക്കള. ഹോബ്–ചിമ്മിനി കൗണ്ടർ, W7 ജനലിനടിയിലെ സിങ്ക് കൗണ്ടർ, തയ്യാറാക്കൽ/പച്ചക്കറി ബോർഡ് കൗണ്ടർ എന്നീ മൂന്ന് ഭാഗങ്ങളും ഫ്രിഡ്ജും വേർതിരിച്ച് നീക്കാം. ഡൈനിംഗിൽ നിന്ന് D_KITCH വഴിയും വടക്കുപടിഞ്ഞാറ് D6 വഴി പിൻവശത്തെ മുറ്റത്തേക്കും പ്രവേശനം.',
@@ -747,12 +774,14 @@ export const ROOMS_PLAN3 = ROOMS
   .filter((r) => !PLAN3_REMOVED_ROOMS.has(r.id))
   .map((r) => (ROOMS_PLAN3_OVERRIDES[r.id] ? { ...r, ...ROOMS_PLAN3_OVERRIDES[r.id] } : r));
 
-const WALLS_PLAN3_REMOVED = new Set(['part_bed3_service', 'part_bath3_laundry', 'part_din_bed3']);
+const WALLS_PLAN3_REMOVED = new Set(['part_bed3_service', 'part_bath3_laundry', 'part_din_bed3', 'cbath_north']);
 const WALLS_PLAN3_REPLACE = {
   ext_north: { id: 'ext_north', x0: -3.65, y0: 12.40, x1: 3.65, y1: 12.60, exterior: true },
   ext_west: { id: 'ext_west', x0: -3.65, y0: 0.20, x1: -3.45, y1: 12.40, exterior: true },
   ext_east: { id: 'ext_east', x0: 3.45, y0: 0.20, x1: 3.65, y1: 12.40, exterior: true },
   spine_south: { id: 'spine_south', x0: 0.15, y0: 0.20, x1: 0.30, y1: 12.40, exterior: false },
+  cbath_west: { id: 'cbath_west', x0: 2.25, y0: 11.15, x1: 2.35, y1: 12.40, exterior: false, height: 2.20 },
+  cbath_south: { id: 'cbath_south', x0: 2.35, y0: 11.03, x1: 3.45, y1: 11.15, exterior: false, height: 2.55 },
 };
 
 export const WALLS_PLAN3 = WALLS
@@ -774,6 +803,19 @@ const DOORS_PLAN3_REPLACE = {
     swingDir: '+y',
     hingeEnd: 'end',
   },
+  D7: {
+    id: 'D7',
+    label: 'D7 (Dining to Sunken Guest WC)',
+    wallId: 'cbath_west',
+    orientation: 'V',
+    x: 2.30,
+    y0: 11.48,
+    y1: 12.13,
+    thickness: 0.12,
+    height: 2.00,
+    swingDir: '-x',
+    hingeEnd: 'end',
+  },
 };
 
 export const DOORS_PLAN3 = DOORS
@@ -782,9 +824,10 @@ export const DOORS_PLAN3 = DOORS
 
 const WINDOWS_PLAN3_REMOVED = new Set(['W3', 'V2']);
 const WINDOWS_PLAN3_REPLACE = {
-  W2: { id: 'W2', label: 'W2 (Dining East)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 9.10, y1: 11.35, sill: 0.85, height: 1.35 },
-  W4: { id: 'W4', label: 'W4 (Dining North)', wallId: 'ext_north', orientation: 'H', x0: 1.15, x1: 2.65, y: 12.50, sill: 0.85, height: 1.35 },
+  W2: { id: 'W2', label: 'W2 (Dining East)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 9.00, y1: 10.85, sill: 0.85, height: 1.35 },
+  W4: { id: 'W4', label: 'W4 (Dining North)', wallId: 'ext_north', orientation: 'H', x0: 0.65, x1: 2.05, y: 12.50, sill: 0.85, height: 1.35 },
   W8: { id: 'W8', label: 'W8 (അടുക്കള വടക്ക്)', wallId: 'ext_north', orientation: 'H', x0: -2.15, x1: -0.95, y: 12.50, sill: 1.05, height: 1.15 },
+  W16: { id: 'W16', label: 'W16 (Guest WC High Vent)', wallId: 'ext_east', orientation: 'V', x: 3.55, y0: 11.55, y1: 12.15, sill: 1.32, height: 0.48 },
 };
 
 export const WINDOWS_PLAN3 = WINDOWS
@@ -800,7 +843,9 @@ const FURNITURE_PLAN3_REMOVED = new Set([
   'f_laundry_set',
 ]);
 const FURNITURE_PLAN3_REPLACE = {
-  f_dining_6: { id: 'f_dining_6', type: 'dining_set_6', name: 'Extendable 6-Seater Dining Table', hx: 1.92, hy: 10.25, w: 0.95, d: 1.70, rotDeg: 0 },
+  f_dining_6: { id: 'f_dining_6', type: 'dining_set_6', name: 'Extendable 6-Seater Dining Table', hx: 2.05, hy: 10.10, w: 1.70, d: 0.95, rotDeg: 0 },
+  f_cbath_wc: { id: 'f_cbath_wc', type: 'indian_wc', name: 'Common Indian Squat WC', hx: 2.88, hy: 11.92, w: 0.58, d: 0.78, rotDeg: 0 },
+  f_cbath_tap: { id: 'f_cbath_tap', type: 'tap', name: 'Common WC Tap', hx: 2.49, hy: 11.97, w: 0.12, d: 0.12, rotDeg: 0 },
 };
 
 export const DEFAULT_FURNITURE_PLAN3 = DEFAULT_FURNITURE
@@ -903,6 +948,7 @@ export function loadLayoutState(planId = 'plan1') {
     if (raw) {
       const parsed = JSON.parse(raw);
       const savedVersion = Number.isFinite(parsed?.layoutVersion) ? parsed.layoutVersion : 0;
+      const plan3DiningReorg = plan.id === 'plan3' && (parsed?.plan3DiningReorgVersion || 0) < 1;
       const oldStairHx = Number.isFinite(parsed?.architecture?.stair?.hx) ? parsed.architecture.stair.hx : DEFAULT_ARCHITECTURE.stair.hx;
       const oldBathHx = Number.isFinite(parsed?.architecture?.commonBath?.hx) ? parsed.architecture.commonBath.hx : DEFAULT_ARCHITECTURE.commonBath.hx;
       const oldBathHy = Number.isFinite(parsed?.architecture?.commonBath?.hy) ? parsed.architecture.commonBath.hy : DEFAULT_ARCHITECTURE.commonBath.hy;
@@ -939,6 +985,10 @@ export function loadLayoutState(planId = 'plan1') {
       if (commonBathRepositioned) {
         delete savedOpenings.D7;
         delete savedOpenings.W9;
+        delete savedOpenings.W16;
+      }
+      if (plan3DiningReorg) {
+        delete savedOpenings.D7;
         delete savedOpenings.W16;
       }
       if (rearWingSwapped) {
@@ -1007,23 +1057,38 @@ export function loadLayoutState(planId = 'plan1') {
           if (fixture) furniture.push({ ...fixture });
         });
       }
+      if (plan3DiningReorg) {
+        ['f_dining_6', 'f_cbath_wc', 'f_cbath_tap'].forEach((id) => {
+          const fixture = defaults.find((item) => item.id === id);
+          if (!fixture) return;
+          const index = furniture.findIndex((item) => item.id === id);
+          if (index >= 0) furniture[index] = { ...fixture };
+          else furniture.push({ ...fixture });
+        });
+      }
+      const architectureDefaults = getArchitectureDefaults(plan.id);
+      let stairHx = commonBathRepositioned || spiralStairReconfigured ? DEFAULT_ARCHITECTURE.stair.hx
+        : architectureShiftX ? Math.max(2.30, Math.min(2.40, oldStairHx - 0.10)) : oldStairHx;
+      let stairHy = commonBathRepositioned || spiralStairReconfigured ? DEFAULT_ARCHITECTURE.stair.hy
+        : Number.isFinite(parsed?.architecture?.stair?.hy) ? parsed.architecture.stair.hy : DEFAULT_ARCHITECTURE.stair.hy;
+      let commonBathPositionHx = commonBathHx;
+      let commonBathY = commonBathHy;
+      if (plan3DiningReorg) {
+        stairHx = architectureDefaults.stair.hx;
+        stairHy = architectureDefaults.stair.hy;
+        commonBathPositionHx = architectureDefaults.commonBath.hx;
+        commonBathY = architectureDefaults.commonBath.hy;
+      }
       return {
         layoutVersion: LAYOUT_SCHEMA_VERSION,
+        ...(plan.id === 'plan3' ? { plan3DiningReorgVersion: 1 } : {}),
         housePlacement: {
           xOffsetM: Number.isFinite(parsed?.housePlacement?.xOffsetM) ? parsed.housePlacement.xOffsetM : 0,
           yOffsetM: Number.isFinite(parsed?.housePlacement?.yOffsetM) ? parsed.housePlacement.yOffsetM : HOUSE.yOffsetM,
         },
         architecture: {
-          stair: {
-            hx: commonBathRepositioned || spiralStairReconfigured ? DEFAULT_ARCHITECTURE.stair.hx
-              : architectureShiftX ? Math.max(2.30, Math.min(2.40, oldStairHx - 0.10)) : oldStairHx,
-            hy: commonBathRepositioned || spiralStairReconfigured ? DEFAULT_ARCHITECTURE.stair.hy
-              : Number.isFinite(parsed?.architecture?.stair?.hy) ? parsed.architecture.stair.hy : DEFAULT_ARCHITECTURE.stair.hy,
-          },
-          commonBath: {
-            hx: commonBathHx,
-            hy: commonBathHy,
-          },
+          stair: { hx: stairHx, hy: stairHy },
+          commonBath: { hx: commonBathPositionHx, hy: commonBathY },
         },
         openings: savedOpenings,
         electricalPoints: savedElectricalPoints,
@@ -1035,8 +1100,9 @@ export function loadLayoutState(planId = 'plan1') {
   }
   return {
     layoutVersion: LAYOUT_SCHEMA_VERSION,
+    ...(plan.id === 'plan3' ? { plan3DiningReorgVersion: 1 } : {}),
     housePlacement: { ...DEFAULT_HOUSE_PLACEMENT },
-    architecture: structuredClone(DEFAULT_ARCHITECTURE),
+    architecture: getArchitectureDefaults(plan.id),
     openings: {},
     electricalPoints: {},
     furniture: defaults.map((it) => ({ ...it })),
@@ -1061,8 +1127,9 @@ export function resetLayoutState(planId = 'plan1') {
   } catch (e) {}
   return {
     layoutVersion: LAYOUT_SCHEMA_VERSION,
+    ...(plan.id === 'plan3' ? { plan3DiningReorgVersion: 1 } : {}),
     housePlacement: { ...DEFAULT_HOUSE_PLACEMENT },
-    architecture: structuredClone(DEFAULT_ARCHITECTURE),
+    architecture: getArchitectureDefaults(plan.id),
     openings: {},
     electricalPoints: {},
     furniture: plan.defaultFurniture.map((it) => ({ ...it })),
